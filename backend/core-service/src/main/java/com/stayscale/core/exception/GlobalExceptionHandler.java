@@ -15,6 +15,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import java.net.URI;
 import java.time.Instant;
 import java.util.stream.Collectors;
+import org.springframework.http.ResponseEntity;
 
 /**
  * Translates backend exceptions into standardized RFC 7807 Problem Details JSON
@@ -54,6 +55,29 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(IdempotencyConflictException.class)
     public ProblemDetail handleIdempotencyConflict(IdempotencyConflictException ex, HttpServletRequest req) {
         return buildProblem(HttpStatus.UNPROCESSABLE_CONTENT, "Idempotency Key Payload Mismatch", ex.getMessage(), req);
+    }
+
+    @ExceptionHandler(UnauthorizedException.class)
+    public ProblemDetail handleUnauthorized(UnauthorizedException ex, HttpServletRequest req) {
+        return buildProblem(HttpStatus.UNAUTHORIZED, "Authentication Failed", ex.getMessage(), req);
+    }
+
+    @ExceptionHandler(ForbiddenOperationException.class)
+    public ProblemDetail handleForbidden(ForbiddenOperationException ex, HttpServletRequest req) {
+        return buildProblem(HttpStatus.FORBIDDEN, "Forbidden Operation", ex.getMessage(), req);
+    }
+
+    @ExceptionHandler(RateLimitExceededException.class)
+    public ResponseEntity<ProblemDetail> handleRateLimited(RateLimitExceededException ex, HttpServletRequest req) {
+        ProblemDetail pd = buildProblem(HttpStatus.TOO_MANY_REQUESTS, "Rate Limit Exceeded", ex.getMessage(), req);
+        pd.setProperty("retryAfterSeconds", ex.getRetryAfterSeconds());
+        pd.setProperty("limit", ex.getLimit());
+        pd.setProperty("remaining", ex.getRemaining());
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header("Retry-After", String.valueOf(ex.getRetryAfterSeconds()))
+                .header("X-RateLimit-Limit", String.valueOf(ex.getLimit()))
+                .header("X-RateLimit-Remaining", String.valueOf(ex.getRemaining()))
+                .body(pd);
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
