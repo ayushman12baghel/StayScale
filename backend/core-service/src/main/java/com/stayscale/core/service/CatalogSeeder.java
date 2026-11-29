@@ -1,5 +1,6 @@
 package com.stayscale.core.service;
 
+import com.stayscale.core.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -8,6 +9,7 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,13 +35,19 @@ public class CatalogSeeder implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(CatalogSeeder.class);
 
     private final NamedParameterJdbcTemplate jdbc;
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
     private final int daysAhead;
 
     public CatalogSeeder(
             NamedParameterJdbcTemplate jdbc,
+            UserRepository userRepository,
+            PasswordEncoder passwordEncoder,
             @Value("${stayscale.seed.days-ahead:90}") int daysAhead
     ) {
         this.jdbc = jdbc;
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
         this.daysAhead = daysAhead;
     }
 
@@ -51,6 +59,25 @@ public class CatalogSeeder implements ApplicationRunner {
             seedHotelsAndRooms();
         }
         topUpInventoryHorizon();
+        seedDemoTravelers();
+    }
+
+    private void seedDemoTravelers() {
+        String encoded = passwordEncoder.encode(AuthService.DEMO_PASSWORD);
+        userRepository.seedUserIfMissing(
+                "usr_demo_ayush",
+                "ayush@stayscale.dev",
+                "Ayush Baghel",
+                encoded,
+                "TRAVELER"
+        );
+        userRepository.seedUserIfMissing(
+                "usr_demo_priya",
+                "priya@stayscale.dev",
+                "Priya Nair",
+                encoded,
+                "TRAVELER"
+        );
     }
 
     private void seedHotelsAndRooms() {
