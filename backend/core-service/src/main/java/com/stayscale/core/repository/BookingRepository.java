@@ -1,6 +1,7 @@
 package com.stayscale.core.repository;
 
 import com.stayscale.core.dto.BookingResponse;
+import com.stayscale.core.exception.ForbiddenOperationException;
 import com.stayscale.core.exception.InventoryConflictException;
 import com.stayscale.core.exception.ResourceNotFoundException;
 import com.stayscale.core.pricing.DynamicPricingEngine.NightInventorySnapshot;
@@ -155,22 +156,28 @@ public class BookingRepository {
             List<PricingAdjustment> pricingBreakdown,
             String guestName,
             String guestEmail,
-            String paymentReference
+            String paymentReference,
+            String experimentVariant
     ) {
         UUID bookingId = UUID.randomUUID();
         String breakdownJson = objectMapper.writeValueAsString(pricingBreakdown);
+        String effectiveVariant = (experimentVariant != null && !experimentVariant.isBlank())
+                ? experimentVariant.trim()
+                : "NONE";
 
         String sql = """
                 INSERT INTO bookings (
                     id, user_id, hotel_id, room_type_id, hold_id,
                     check_in, check_out, rooms_count, guests_count,
                     nightly_base_minor, total_price_minor, currency,
-                    pricing_breakdown, status, guest_name, guest_email, payment_reference
+                    pricing_breakdown, status, guest_name, guest_email,
+                    payment_reference, experiment_variant
                 ) VALUES (
                     :id, :userId, :hotelId, :roomTypeId, :holdId,
                     :checkIn, :checkOut, :roomsCount, :guestsCount,
                     :nightlyBaseMinor, :totalPriceMinor, :currency,
-                    CAST(:pricingBreakdown AS jsonb), 'CONFIRMED', :guestName, :guestEmail, :paymentReference
+                    CAST(:pricingBreakdown AS jsonb), 'CONFIRMED', :guestName, :guestEmail,
+                    :paymentReference, :experimentVariant
                 )
                 """;
         jdbc.update(sql, new MapSqlParameterSource()
@@ -189,14 +196,15 @@ public class BookingRepository {
                 .addValue("pricingBreakdown", breakdownJson)
                 .addValue("guestName", guestName)
                 .addValue("guestEmail", guestEmail)
-                .addValue("paymentReference", paymentReference));
+                .addValue("paymentReference", paymentReference)
+                .addValue("experimentVariant", effectiveVariant));
 
         return bookingId;
     }
 
-    public BookingResponse lockAndCancelBooking(UUID bookingId) {
+    public BookingResponse lockAndCancelBooking(UUID bookingId, String requestingUserId) {
         String lockBookingSql = """
-                SELECT id, room_type_id, check_in, check_out, rooms_count, status
+                SELECT id, user_id, room_type_id, check_in, check_out, rooms_count, status
                 FROM bookings
                 WHERE id = :id
                 FOR UPDATE
@@ -204,6 +212,7 @@ public class BookingRepository {
         List<LockedBookingRow> rows = jdbc.query(lockBookingSql, new MapSqlParameterSource("id", bookingId), (rs, rowNum) ->
                 new LockedBookingRow(
                         rs.getObject("id", UUID.class),
+                        rs.getString("user_id"),
                         rs.getObject("room_type_id", UUID.class),
                         rs.getObject("check_in", LocalDate.class),
                         rs.getObject("check_out", LocalDate.class),
@@ -214,6 +223,9 @@ public class BookingRepository {
             throw new ResourceNotFoundException("Booking not found: " + bookingId);
         }
         LockedBookingRow b = rows.getFirst();
+        if (requestingUserId != null && !requestingUserId.isBlank() && !requestingUserId.equals(b.userId())) {
+            throw new ForbiddenOperationException("You can only cancel your own booking");
+        }
         if ("CANCELLED".equalsIgnoreCase(b.status())) {
             throw new InventoryConflictException("Booking " + bookingId + " is already cancelled");
         }
@@ -265,6 +277,24 @@ public class BookingRepository {
     public List<BookingResponse> findBookingsByUser(String userId) {
         String sql = baseBookingSelect() + " WHERE b.user_id = :userId ORDER BY b.created_at DESC ";
         return jdbc.query(sql, new MapSqlParameterSource("userId", userId), (rs, rowNum) -> mapBookingRow(rs));
+    }
+
+    public List<VariantBookingStats> findExperimentBookingStats() {
+        String sql = """
+                SELECT experiment_variant,
+                       COUNT(*) FILTER (WHERE status = 'CONFIRMED') AS confirmed_count,
+                       COUNT(*) FILTER (WHERE status = 'CANCELLED') AS cancelled_count,
+                       COALESCE(AVG(total_price_minor) FILTER (WHERE status = 'CONFIRMED'), 0)::BIGINT AS avg_total_minor
+                FROM bookings
+                WHERE experiment_variant IN ('CONTROL', 'TREATMENT')
+                GROUP BY experiment_variant
+                """;
+        return jdbc.query(sql, (rs, rowNum) -> new VariantBookingStats(
+                rs.getString("experiment_variant"),
+                rs.getLong("confirmed_count"),
+                rs.getLong("cancelled_count"),
+                rs.getLong("avg_total_minor")
+        ));
     }
 
     private String baseBookingSelect() {
@@ -361,10 +391,18 @@ public class BookingRepository {
 
     private record LockedBookingRow(
             UUID id,
+            String userId,
             UUID roomTypeId,
             LocalDate checkIn,
             LocalDate checkOut,
             int roomsCount,
             String status
+    ) {}
+
+    public record VariantBookingStats(
+            String variant,
+            long confirmedCount,
+            long cancelledCount,
+            long avgConfirmedTotalMinor
     ) {}
 }

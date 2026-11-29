@@ -1,12 +1,17 @@
 package com.stayscale.core.service;
 
+import com.stayscale.core.cache.SearchCacheService;
 import com.stayscale.core.dto.BookingResponse;
 import com.stayscale.core.dto.ConfirmBookingRequest;
 import com.stayscale.core.dto.CreateHoldRequest;
 import com.stayscale.core.dto.HoldResponse;
+import com.stayscale.core.exception.ForbiddenOperationException;
 import com.stayscale.core.exception.InvalidSearchException;
 import com.stayscale.core.exception.InventoryConflictException;
 import com.stayscale.core.exception.ResourceNotFoundException;
+import com.stayscale.core.experiment.ExperimentMetricsService;
+import com.stayscale.core.experiment.ExperimentService;
+import com.stayscale.core.experiment.ExperimentService.ExperimentAssignment;
 import com.stayscale.core.pricing.DynamicPricingEngine;
 import com.stayscale.core.pricing.DynamicPricingEngine.NightInventorySnapshot;
 import com.stayscale.core.pricing.PriceQuoteResponse;
@@ -27,8 +32,9 @@ import java.util.UUID;
  * Orchestrates the two-phase atomic StayScale booking pipeline:
  * <ol>
  *   <li>Phase A ({@link #createHold}): Idempotency check -> Dynamic pricing quote -> Redis lock + 10-min hold.</li>
- *   <li>Phase B ({@link #confirmBooking}): Idempotency check -> Validate Redis hold -> Postgres
- *       {@code SELECT FOR UPDATE} decrement + insert booking + save idempotency record atomically -> release Redis hold.</li>
+ *   <li>Phase B ({@link #confirmBooking}): Idempotency check -> Ownership &amp; Redis hold validation -> Postgres
+ *       {@code SELECT FOR UPDATE} decrement + insert booking + save idempotency record atomically -> release Redis hold
+ *       + evict stale search cache.</li>
  * </ol>
  */
 @Service
@@ -40,23 +46,32 @@ public class BookingService {
     private final RedisHoldService redisHoldService;
     private final DynamicPricingEngine pricingEngine;
     private final IdempotencyService idempotencyService;
+    private final SearchCacheService searchCacheService;
+    private final ExperimentService experimentService;
+    private final ExperimentMetricsService experimentMetricsService;
 
     public BookingService(
             BookingRepository bookingRepository,
             RedisHoldService redisHoldService,
             DynamicPricingEngine pricingEngine,
-            IdempotencyService idempotencyService
+            IdempotencyService idempotencyService,
+            SearchCacheService searchCacheService,
+            ExperimentService experimentService,
+            ExperimentMetricsService experimentMetricsService
     ) {
         this.bookingRepository = bookingRepository;
         this.redisHoldService = redisHoldService;
         this.pricingEngine = pricingEngine;
         this.idempotencyService = idempotencyService;
+        this.searchCacheService = searchCacheService;
+        this.experimentService = experimentService;
+        this.experimentMetricsService = experimentMetricsService;
     }
 
     public IdempotentOutcome<HoldResponse> createHold(String rawIdempotencyKey, String userId, CreateHoldRequest req) {
         String key = idempotencyService.requireKey(rawIdempotencyKey);
         String effectiveUserId = normalizeUserId(userId);
-        String requestHash = idempotencyService.hashRequest("POST:/api/v1/holds", req);
+        String requestHash = idempotencyService.hashRequest("POST:/api/v1/holds:" + effectiveUserId, req);
 
         var replay = idempotencyService.findReplay(key, requestHash, HoldResponse.class);
         if (replay.isPresent()) {
@@ -126,6 +141,8 @@ public class BookingService {
                 draft
         );
 
+        ExperimentAssignment assignment = experimentService.assignRanking(effectiveUserId);
+        experimentMetricsService.recordHold(assignment.variant());
         idempotencyService.store(key, "POST:/api/v1/holds", requestHash, 201, created);
         return new IdempotentOutcome<>(201, created, false);
     }
@@ -134,10 +151,17 @@ public class BookingService {
         return redisHoldService.getActiveHold(holdId);
     }
 
+    public HoldResponse getHold(String holdId, String requestingUserId) {
+        HoldResponse hold = redisHoldService.getActiveHold(holdId);
+        verifyHoldOwnership(hold, normalizeUserId(requestingUserId));
+        return hold;
+    }
+
     /**
      * Confirms a held checkout inside an ACID PostgreSQL transaction:
-     * locks rows in ascending date order, decrements availability, writes the booking,
-     * and stores the idempotency payload together before releasing the Redis hold.
+     * validates hold ownership, locks inventory rows in ascending date order, decrements availability,
+     * writes the booking with its A/B experiment cohort, stores the idempotency payload atomically,
+     * releases the Redis hold, and evicts stale search cache entries.
      */
     @Transactional
     public IdempotentOutcome<BookingResponse> confirmBooking(
@@ -147,7 +171,7 @@ public class BookingService {
     ) {
         String key = idempotencyService.requireKey(rawIdempotencyKey);
         String effectiveUserId = normalizeUserId(userId);
-        String requestHash = idempotencyService.hashRequest("POST:/api/v1/bookings/confirm", req);
+        String requestHash = idempotencyService.hashRequest("POST:/api/v1/bookings/confirm:" + effectiveUserId, req);
 
         var replay = idempotencyService.findReplay(key, requestHash, BookingResponse.class);
         if (replay.isPresent()) {
@@ -155,6 +179,7 @@ public class BookingService {
         }
 
         HoldResponse hold = redisHoldService.getActiveHold(req.holdId().trim());
+        verifyHoldOwnership(hold, effectiveUserId);
 
         bookingRepository.lockAndDecrementInventory(
                 hold.roomTypeId(),
@@ -163,6 +188,7 @@ public class BookingService {
                 hold.rooms()
         );
 
+        ExperimentAssignment assignment = experimentService.assignRanking(effectiveUserId);
         String paymentRef = maskPaymentReference(req.paymentToken());
         UUID bookingId;
         try {
@@ -181,7 +207,8 @@ public class BookingService {
                     hold.pricing().ruleSummaries(),
                     req.guestName().trim(),
                     req.guestEmail().trim(),
-                    paymentRef
+                    paymentRef,
+                    assignment.variant().name()
             );
         } catch (DuplicateKeyException dup) {
             throw new InventoryConflictException("Checkout hold '" + hold.holdId() + "' was already confirmed");
@@ -192,28 +219,45 @@ public class BookingService {
 
         idempotencyService.store(key, "POST:/api/v1/bookings/confirm", requestHash, 201, confirmed);
         redisHoldService.consumeHold(hold);
+        searchCacheService.evictAllSearchCache();
         return new IdempotentOutcome<>(201, confirmed, false);
     }
 
     @Transactional
     public IdempotentOutcome<BookingResponse> cancelBooking(String rawIdempotencyKey, UUID bookingId) {
+        return cancelBooking(rawIdempotencyKey, null, bookingId);
+    }
+
+    @Transactional
+    public IdempotentOutcome<BookingResponse> cancelBooking(
+            String rawIdempotencyKey,
+            String requestingUserId,
+            UUID bookingId
+    ) {
         String key = idempotencyService.requireKey(rawIdempotencyKey);
         String endpoint = "POST:/api/v1/bookings/" + bookingId + "/cancel";
-        String requestHash = idempotencyService.hashRequest(endpoint, bookingId);
+        String requestHash = idempotencyService.hashRequest(endpoint + ":" + String.valueOf(requestingUserId), bookingId);
 
         var replay = idempotencyService.findReplay(key, requestHash, BookingResponse.class);
         if (replay.isPresent()) {
             return new IdempotentOutcome<>(replay.get().httpStatus(), replay.get().body(), true);
         }
 
-        BookingResponse cancelled = bookingRepository.lockAndCancelBooking(bookingId);
+        BookingResponse cancelled = bookingRepository.lockAndCancelBooking(bookingId, requestingUserId);
         idempotencyService.store(key, endpoint, requestHash, 200, cancelled);
+        searchCacheService.evictAllSearchCache();
         return new IdempotentOutcome<>(200, cancelled, false);
     }
 
     @Transactional(readOnly = true)
     public List<BookingResponse> listBookingsForUser(String userId) {
         return bookingRepository.findBookingsByUser(normalizeUserId(userId));
+    }
+
+    private void verifyHoldOwnership(HoldResponse hold, String requestingUserId) {
+        if (hold.userId() != null && !hold.userId().isBlank() && !hold.userId().equals(requestingUserId)) {
+            throw new ForbiddenOperationException("This checkout hold belongs to a different account");
+        }
     }
 
     private void validateHoldDates(LocalDate checkIn, LocalDate checkOut) {

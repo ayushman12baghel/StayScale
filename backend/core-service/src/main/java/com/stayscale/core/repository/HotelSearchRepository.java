@@ -5,6 +5,7 @@ import com.stayscale.core.dto.HotelDetailResponse;
 import com.stayscale.core.dto.HotelSearchCriteria;
 import com.stayscale.core.dto.HotelSearchItemResponse;
 import com.stayscale.core.dto.RoomTypeResponse;
+import com.stayscale.core.experiment.ExperimentVariant;
 import com.stayscale.core.pricing.DynamicPricingEngine;
 import com.stayscale.core.pricing.DynamicPricingEngine.NightInventorySnapshot;
 import com.stayscale.core.pricing.PriceQuoteResponse;
@@ -302,7 +303,7 @@ public class HotelSearchRepository {
             ));
         }
 
-        allMatching.sort(buildComparator(criteria.sort()));
+        allMatching.sort(buildComparator(criteria.sort(), criteria.experimentVariant()));
 
         long totalElements = allMatching.size();
         int fromIdx = Math.min(criteria.page() * criteria.size(), allMatching.size());
@@ -484,7 +485,7 @@ public class HotelSearchRepository {
         ));
     }
 
-    private Comparator<HotelSearchItemResponse> buildComparator(String sort) {
+    private Comparator<HotelSearchItemResponse> buildComparator(String sort, ExperimentVariant variant) {
         String key = sort == null ? "recommended" : sort.toLowerCase();
         return switch (key) {
             case "price_asc" -> Comparator.comparingLong(HotelSearchItemResponse::startingNightlyPriceMinor)
@@ -493,10 +494,21 @@ public class HotelSearchRepository {
                     .thenComparing(Comparator.comparingDouble(HotelSearchItemResponse::guestScore).reversed());
             case "rating_desc" -> Comparator.comparingDouble(HotelSearchItemResponse::guestScore).reversed()
                     .thenComparing(Comparator.comparingInt(HotelSearchItemResponse::reviewCount).reversed());
-            default -> Comparator.comparingDouble((HotelSearchItemResponse h) ->
-                            h.guestScore() * 10.0 - (h.startingNightlyPriceMinor() / 150_000.0))
-                    .reversed()
-                    .thenComparing(Comparator.comparingInt(HotelSearchItemResponse::reviewCount).reversed());
+            default -> {
+                if (variant == ExperimentVariant.CONTROL) {
+                    // CONTROL (bucket 0..49): strict price-first baseline ranking.
+                    yield Comparator.comparingLong(HotelSearchItemResponse::startingNightlyPriceMinor)
+                            .thenComparing(Comparator.comparingDouble(HotelSearchItemResponse::guestScore).reversed());
+                }
+                // TREATMENT (bucket 50..99): composite Deal Score combining rating, value, flexibility & perks.
+                yield Comparator.comparingDouble((HotelSearchItemResponse h) ->
+                                h.guestScore() * 12.0
+                                        - (h.startingNightlyPriceMinor() / 120_000.0)
+                                        + (h.freeCancellationAvailable() ? 3.5 : 0.0)
+                                        + (h.breakfastIncludedAvailable() ? 2.0 : 0.0))
+                        .reversed()
+                        .thenComparing(Comparator.comparingInt(HotelSearchItemResponse::reviewCount).reversed());
+            }
         };
     }
 

@@ -15,5 +15,9 @@ public record PagedSearchResponse(
         int totalNights,
         int guests,
         int rooms,
-        long queryDurationMs
+        long queryDurationMs,
+        String cacheStatus,
+        long cacheTtlSeconds,
+        String experimentVariant,
+        int experimentBucket
 ) {}
