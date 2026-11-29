@@ -1,15 +1,32 @@
 import {
+  AuthResponse,
   BookingResponse,
   CitySummary,
+  DemoAccount,
   HoldResponse,
   HotelDetail,
+  LabOverview,
   PagedSearchResponse,
   SearchParamsInput,
+  SearchTelemetry,
+  UserProfile,
 } from "./types";
+import { getRequestIdentityHeaders } from "./user";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ||
   "http://localhost:8080";
+
+export class ApiError extends Error {
+  status: number;
+  retryAfterSeconds: number | null;
+
+  constructor(message: string, status: number, retryAfterSeconds: number | null = null) {
+    super(message);
+    this.status = status;
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
 
 // Backend stores all prices in integer paise (e.g. 340000 = ₹3,400) to avoid floating-point rounding drift.
 export function formatINR(minorUnits: number): string {
@@ -48,29 +65,26 @@ export function scoreLabel(score: number): string {
 }
 
 /** Extracts human-friendly RFC 7807 ProblemDetail messages returned by GlobalExceptionHandler. */
-async function parseErrorMessage(res: Response): Promise<string> {
+async function throwApiError(res: Response): Promise<never> {
+  let msg = `Request failed (${res.status})`;
+  let retryAfter: number | null = null;
+  const retryHdr = res.headers.get("Retry-After");
+  if (retryHdr && !Number.isNaN(Number(retryHdr))) {
+    retryAfter = Number(retryHdr);
+  }
   try {
     const body = await res.json();
-    return body.detail || body.title || `Request failed (${res.status})`;
+    msg = body.detail || body.title || msg;
+    if (retryAfter === null && typeof body.retryAfterSeconds === "number") {
+      retryAfter = body.retryAfterSeconds;
+    }
   } catch {
-    return `Request failed (${res.status})`;
+    // Keep HTTP status fallback
   }
+  throw new ApiError(msg, res.status, retryAfter);
 }
 
-export async function fetchCities(): Promise<CitySummary[]> {
-  // cache: "no-store" ensures Next.js always reads live database counts instead of stale build snapshots.
-  const res = await fetch(`${API_BASE}/api/v1/hotels/cities`, {
-    cache: "no-store",
-  });
-  if (!res.ok) {
-    throw new Error(await parseErrorMessage(res));
-  }
-  return res.json();
-}
-
-export async function searchHotels(
-  params: SearchParamsInput
-): Promise<PagedSearchResponse> {
+function buildSearchQueryString(params: SearchParamsInput): string {
   const qs = new URLSearchParams();
   if (params.city) qs.set("city", params.city);
   if (params.query) qs.set("query", params.query);
@@ -87,14 +101,58 @@ export async function searchHotels(
   if (params.sort) qs.set("sort", params.sort);
   if (params.page !== undefined) qs.set("page", String(params.page));
   if (params.size !== undefined) qs.set("size", String(params.size));
+  return qs.toString();
+}
 
-  const res = await fetch(`${API_BASE}/api/v1/hotels/search?${qs.toString()}`, {
+export async function fetchCities(): Promise<CitySummary[]> {
+  // cache: "no-store" ensures Next.js always reads live database counts instead of stale build snapshots.
+  const res = await fetch(`${API_BASE}/api/v1/hotels/cities`, {
     cache: "no-store",
   });
-  if (!res.ok) {
-    throw new Error(await parseErrorMessage(res));
-  }
+  if (!res.ok) await throwApiError(res);
   return res.json();
+}
+
+export async function searchHotels(
+  params: SearchParamsInput
+): Promise<PagedSearchResponse> {
+  const { data } = await searchHotelsWithTelemetry(params);
+  return data;
+}
+
+export async function searchHotelsWithTelemetry(
+  params: SearchParamsInput
+): Promise<{ data: PagedSearchResponse; telemetry: SearchTelemetry }> {
+  const qs = buildSearchQueryString(params);
+  const res = await fetch(`${API_BASE}/api/v1/hotels/search?${qs}`, {
+    headers: getRequestIdentityHeaders(),
+    cache: "no-store",
+  });
+  if (!res.ok) await throwApiError(res);
+
+  const data: PagedSearchResponse = await res.json();
+  const limitRaw = res.headers.get("X-RateLimit-Limit");
+  const remRaw = res.headers.get("X-RateLimit-Remaining");
+  const telemetry: SearchTelemetry = {
+    traceId: res.headers.get("X-Trace-Id"),
+    cacheStatus:
+      (res.headers.get("X-Cache-Status") as SearchTelemetry["cacheStatus"]) ||
+      data.cacheStatus ||
+      "MISS",
+    cacheTtlSeconds: data.cacheTtlSeconds ?? 0,
+    queryDurationMs: data.queryDurationMs,
+    experimentVariant:
+      (res.headers.get("X-Experiment-Variant") as SearchTelemetry["experimentVariant"]) ||
+      data.experimentVariant ||
+      "CONTROL",
+    experimentBucket: Number(
+      res.headers.get("X-Experiment-Bucket") ?? data.experimentBucket ?? 0
+    ),
+    rateLimitLimit: limitRaw !== null ? Number(limitRaw) : null,
+    rateLimitRemaining: remRaw !== null ? Number(remRaw) : null,
+    capturedAt: new Date().toISOString(),
+  };
+  return { data, telemetry };
 }
 
 export async function fetchHotelDetail(
@@ -113,9 +171,51 @@ export async function fetchHotelDetail(
   const res = await fetch(`${API_BASE}/api/v1/hotels/${id}?${qs.toString()}`, {
     cache: "no-store",
   });
-  if (!res.ok) {
-    throw new Error(await parseErrorMessage(res));
-  }
+  if (!res.ok) await throwApiError(res);
+  return res.json();
+}
+
+export async function registerUser(payload: {
+  fullName: string;
+  email: string;
+  password: string;
+}): Promise<AuthResponse> {
+  const res = await fetch(`${API_BASE}/api/v1/auth/register`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) await throwApiError(res);
+  return res.json();
+}
+
+export async function loginUser(payload: {
+  email: string;
+  password: string;
+}): Promise<AuthResponse> {
+  const res = await fetch(`${API_BASE}/api/v1/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) await throwApiError(res);
+  return res.json();
+}
+
+export async function fetchCurrentUser(token: string): Promise<UserProfile> {
+  const res = await fetch(`${API_BASE}/api/v1/auth/me`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  if (!res.ok) await throwApiError(res);
+  return res.json();
+}
+
+export async function fetchDemoAccounts(): Promise<DemoAccount[]> {
+  const res = await fetch(`${API_BASE}/api/v1/auth/demo-accounts`, {
+    cache: "no-store",
+  });
+  if (!res.ok) await throwApiError(res);
   return res.json();
 }
 
@@ -127,21 +227,18 @@ export async function createHold(
     rooms: number;
     guests: number;
   },
-  idempotencyKey: string,
-  userId: string
+  idempotencyKey: string
 ): Promise<{ hold: HoldResponse; replayed: boolean; traceId: string | null }> {
   const res = await fetch(`${API_BASE}/api/v1/holds`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       "Idempotency-Key": idempotencyKey,
-      "X-User-Id": userId,
+      ...getRequestIdentityHeaders(),
     },
     body: JSON.stringify(payload),
   });
-  if (!res.ok) {
-    throw new Error(await parseErrorMessage(res));
-  }
+  if (!res.ok) await throwApiError(res);
   return {
     hold: await res.json(),
     replayed: res.headers.get("X-Idempotency-Replayed") === "true",
@@ -151,11 +248,10 @@ export async function createHold(
 
 export async function fetchHold(holdId: string): Promise<HoldResponse> {
   const res = await fetch(`${API_BASE}/api/v1/holds/${holdId}`, {
+    headers: getRequestIdentityHeaders(),
     cache: "no-store",
   });
-  if (!res.ok) {
-    throw new Error(await parseErrorMessage(res));
-  }
+  if (!res.ok) await throwApiError(res);
   return res.json();
 }
 
@@ -166,21 +262,18 @@ export async function confirmBooking(
     guestEmail: string;
     paymentToken: string;
   },
-  idempotencyKey: string,
-  userId: string
+  idempotencyKey: string
 ): Promise<{ booking: BookingResponse; replayed: boolean; traceId: string | null }> {
   const res = await fetch(`${API_BASE}/api/v1/bookings/confirm`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       "Idempotency-Key": idempotencyKey,
-      "X-User-Id": userId,
+      ...getRequestIdentityHeaders(),
     },
     body: JSON.stringify(payload),
   });
-  if (!res.ok) {
-    throw new Error(await parseErrorMessage(res));
-  }
+  if (!res.ok) await throwApiError(res);
   return {
     booking: await res.json(),
     replayed: res.headers.get("X-Idempotency-Replayed") === "true",
@@ -196,11 +289,10 @@ export async function cancelBooking(
     method: "POST",
     headers: {
       "Idempotency-Key": idempotencyKey,
+      ...getRequestIdentityHeaders(),
     },
   });
-  if (!res.ok) {
-    throw new Error(await parseErrorMessage(res));
-  }
+  if (!res.ok) await throwApiError(res);
   return {
     booking: await res.json(),
     replayed: res.headers.get("X-Idempotency-Replayed") === "true",
@@ -208,15 +300,29 @@ export async function cancelBooking(
   };
 }
 
-export async function fetchMyBookings(userId: string): Promise<BookingResponse[]> {
+export async function fetchMyBookings(): Promise<BookingResponse[]> {
   const res = await fetch(`${API_BASE}/api/v1/bookings`, {
-    headers: {
-      "X-User-Id": userId,
-    },
+    headers: getRequestIdentityHeaders(),
     cache: "no-store",
   });
-  if (!res.ok) {
-    throw new Error(await parseErrorMessage(res));
-  }
+  if (!res.ok) await throwApiError(res);
+  return res.json();
+}
+
+export async function fetchLabOverview(): Promise<LabOverview> {
+  const res = await fetch(`${API_BASE}/api/v1/lab/overview`, {
+    headers: getRequestIdentityHeaders(),
+    cache: "no-store",
+  });
+  if (!res.ok) await throwApiError(res);
+  return res.json();
+}
+
+export async function flushLabSearchCache(): Promise<{ flushedKeys: number }> {
+  const res = await fetch(`${API_BASE}/api/v1/lab/cache/flush`, {
+    method: "POST",
+    headers: getRequestIdentityHeaders(),
+  });
+  if (!res.ok) await throwApiError(res);
   return res.json();
 }

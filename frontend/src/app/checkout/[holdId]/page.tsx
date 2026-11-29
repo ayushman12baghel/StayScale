@@ -20,23 +20,30 @@ import {
   confirmBooking,
   formatINR,
 } from "@/lib/api";
-import { getStayScaleUserId, newIdempotencyKey } from "@/lib/user";
+import { useAuth } from "@/lib/auth";
+import { newIdempotencyKey } from "@/lib/user";
+import { AuthFormCard } from "@/components/AuthFormCard";
 import { BookingResponse, HoldResponse } from "@/lib/types";
 
 export default function CheckoutHoldPage() {
   const params = useParams<{ holdId: string }>();
   const holdId = params.holdId;
+  const { user, hydrated } = useAuth();
+  const requestKey = user ? `${holdId}|${user.id}` : "";
 
   const [holdState, setHoldState] = useState<{
-    loadedId: string;
+    loadedKey: string;
     hold: HoldResponse | null;
     error: string | null;
-  }>({ loadedId: "", hold: null, error: null });
+  }>({ loadedKey: "", hold: null, error: null });
 
   const [remainingSeconds, setRemainingSeconds] = useState<number>(600);
-  const [guestName, setGuestName] = useState("Ayush Baghel");
-  const [guestEmail, setGuestEmail] = useState("ayush@stayscale.dev");
+  const [guestNameOverride, setGuestNameOverride] = useState<string | null>(null);
+  const [guestEmailOverride, setGuestEmailOverride] = useState<string | null>(null);
   const [paymentToken, setPaymentToken] = useState("tok_visa_4242");
+
+  const guestName = guestNameOverride ?? user?.fullName ?? "";
+  const guestEmail = guestEmailOverride ?? user?.email ?? "";
 
   // Keep ONE stable Idempotency-Key across the checkout form so double-clicks or network retries never double-book.
   const [confirmKey] = useState(() => newIdempotencyKey("confirm"));
@@ -48,29 +55,29 @@ export default function CheckoutHoldPage() {
     traceId: string | null;
   } | null>(null);
 
-  const loading = holdState.loadedId !== holdId;
+  const loading = !hydrated || (Boolean(user) && holdState.loadedKey !== requestKey);
   const hold = holdState.hold;
   const loadError = holdState.error;
 
   useEffect(() => {
-    if (!holdId) return;
+    if (!holdId || !hydrated || !user) return;
     let active = true;
     fetchHold(holdId)
       .then((data) => {
         if (active) {
-          setHoldState({ loadedId: holdId, hold: data, error: null });
+          setHoldState({ loadedKey: requestKey, hold: data, error: null });
           setRemainingSeconds(Math.max(0, data.ttlSeconds));
         }
       })
       .catch((err: Error) => {
         if (active) {
-          setHoldState({ loadedId: holdId, hold: null, error: err.message });
+          setHoldState({ loadedKey: requestKey, hold: null, error: err.message });
         }
       });
     return () => {
       active = false;
     };
-  }, [holdId]);
+  }, [holdId, hydrated, user, requestKey]);
 
   // Live 1-second countdown synced directly against server hold.expiresAt timestamp.
   useEffect(() => {
@@ -92,7 +99,6 @@ export default function CheckoutHoldPage() {
     setSubmitting(true);
     setConfirmError(null);
     try {
-      const userId = getStayScaleUserId();
       const res = await confirmBooking(
         {
           holdId: hold.holdId,
@@ -100,8 +106,7 @@ export default function CheckoutHoldPage() {
           guestEmail,
           paymentToken,
         },
-        confirmKey,
-        userId
+        confirmKey
       );
       setConfirmedResult(res);
     } catch (err) {
@@ -116,6 +121,19 @@ export default function CheckoutHoldPage() {
   const mm = String(Math.floor(remainingSeconds / 60)).padStart(2, "0");
   const ss = String(remainingSeconds % 60).padStart(2, "0");
   const isExpired = Boolean(hold) && remainingSeconds <= 0;
+
+  if (hydrated && !user) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-12 sm:px-6">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-md">
+          <h1 className="mb-2 text-xl font-extrabold text-slate-900">
+            Sign in to Complete Checkout
+          </h1>
+          <AuthFormCard reason="Sign in with the traveler account that created this Redis hold to confirm payment." />
+        </div>
+      </div>
+    );
+  }
 
   if (loading) {
     return (
@@ -322,7 +340,7 @@ export default function CheckoutHoldPage() {
                 type="text"
                 required
                 value={guestName}
-                onChange={(e) => setGuestName(e.target.value)}
+                onChange={(e) => setGuestNameOverride(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:bg-white focus:outline-none"
               />
             </div>
@@ -335,7 +353,7 @@ export default function CheckoutHoldPage() {
                 type="email"
                 required
                 value={guestEmail}
-                onChange={(e) => setGuestEmail(e.target.value)}
+                onChange={(e) => setGuestEmailOverride(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:bg-white focus:outline-none"
               />
             </div>

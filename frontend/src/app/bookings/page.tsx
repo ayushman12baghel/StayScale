@@ -11,58 +11,89 @@ import {
   Compass,
   Loader2,
   AlertCircle,
+  ShieldCheck,
 } from "lucide-react";
 import { fetchMyBookings, cancelBooking, formatINR } from "@/lib/api";
-import { getStayScaleUserId, newIdempotencyKey } from "@/lib/user";
+import { useAuth } from "@/lib/auth";
+import { newIdempotencyKey } from "@/lib/user";
+import { AuthFormCard } from "@/components/AuthFormCard";
 import { BookingResponse } from "@/lib/types";
 
 export default function MyBookingsPage() {
-  const [bookings, setBookings] = useState<BookingResponse[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { user, hydrated } = useAuth();
+  const [fetchState, setFetchState] = useState<{
+    loadedUserId: string;
+    bookings: BookingResponse[];
+    error: string | null;
+  }>({ loadedUserId: "", bookings: [], error: null });
+  const [actionError, setActionError] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
-  const [userId, setUserId] = useState<string>("guest-demo");
+
+  const loading = Boolean(user) && fetchState.loadedUserId !== user?.id;
+  const bookings = user ? fetchState.bookings : [];
+  const error = actionError || fetchState.error;
 
   useEffect(() => {
-    const uid = getStayScaleUserId();
+    if (!hydrated || !user) return;
     let active = true;
-    fetchMyBookings(uid)
+    fetchMyBookings()
       .then((list) => {
         if (active) {
-          setUserId(uid);
-          setBookings(list);
-          setLoading(false);
+          setFetchState({ loadedUserId: user.id, bookings: list, error: null });
         }
       })
       .catch((err: Error) => {
         if (active) {
-          setUserId(uid);
-          setError(err.message);
-          setLoading(false);
+          setFetchState({ loadedUserId: user.id, bookings: [], error: err.message });
         }
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [hydrated, user]);
 
   const handleCancel = async (bookingId: string) => {
+    if (!user) return;
     setCancellingId(bookingId);
-    setError(null);
+    setActionError(null);
     try {
       const { booking: updated } = await cancelBooking(
         bookingId,
         newIdempotencyKey("cancel")
       );
-      setBookings((prev) =>
-        prev.map((b) => (b.id === updated.id ? updated : b))
-      );
+      setFetchState((prev) => ({
+        ...prev,
+        bookings: prev.bookings.map((b) => (b.id === updated.id ? updated : b)),
+      }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to cancel booking");
+      setActionError(err instanceof Error ? err.message : "Failed to cancel booking");
     } finally {
       setCancellingId(null);
     }
   };
+
+  if (hydrated && !user) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-12 sm:px-6">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-md sm:p-8">
+          <div className="mb-4 flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white">
+              <ShieldCheck className="h-5 w-5" />
+            </div>
+            <div>
+              <h1 className="text-lg font-extrabold text-slate-900">
+                Sign in to View My Bookings
+              </h1>
+              <p className="text-xs text-slate-500">
+                Bookings are scoped strictly to each authenticated traveler account.
+              </p>
+            </div>
+          </div>
+          <AuthFormCard />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
@@ -74,10 +105,14 @@ export default function MyBookingsPage() {
               My Bookings
             </h1>
           </div>
-          <p className="mt-1 text-xs text-slate-500">
-            Traveler ID: <code className="rounded bg-slate-100 px-1.5 py-0.5">{userId}</code> ·
-            Cancelling atomically restores inventory counts in PostgreSQL.
-          </p>
+          {user && (
+            <p className="mt-1 text-xs text-slate-500">
+              Signed in as <span className="font-semibold text-slate-700">{user.fullName}</span> (
+              <code className="rounded bg-slate-100 px-1.5 py-0.5">{user.email}</code> ·{" "}
+              <span className="font-semibold text-indigo-700">{user.experimentVariant}</span>) ·
+              Cancelling atomically restores inventory counts in PostgreSQL.
+            </p>
+          )}
         </div>
 
         <Link
@@ -96,7 +131,7 @@ export default function MyBookingsPage() {
         </div>
       )}
 
-      {loading ? (
+      {!hydrated || loading ? (
         <div className="mt-6 space-y-4">
           <div className="h-40 animate-pulse rounded-2xl bg-slate-200" />
           <div className="h-40 animate-pulse rounded-2xl bg-slate-200" />
@@ -104,7 +139,7 @@ export default function MyBookingsPage() {
       ) : bookings.length === 0 ? (
         <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-10 text-center">
           <p className="text-base font-bold text-slate-900">
-            No bookings yet for your session
+            No bookings yet for {user?.fullName}
           </p>
           <p className="mt-1 text-xs text-slate-500">
             Pick a hotel, reserve a room (10-minute Redis hold), and confirm payment to
@@ -159,6 +194,11 @@ export default function MyBookingsPage() {
                         <span className="font-mono text-[11px] text-slate-400">
                           {b.id.slice(0, 8)}
                         </span>
+                        {b.experimentVariant && b.experimentVariant !== "NONE" && (
+                          <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700">
+                            {b.experimentVariant}
+                          </span>
+                        )}
                       </div>
 
                       <Link href={`/hotels/${b.hotelId}?checkIn=${b.checkIn}&checkOut=${b.checkOut}`}>

@@ -13,10 +13,11 @@ import {
 } from "lucide-react";
 import {
   fetchCities,
-  searchHotels,
+  searchHotelsWithTelemetry,
   formatINR,
   getDefaultDates,
 } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { CitySummary, PagedSearchResponse } from "@/lib/types";
 import { SearchBar } from "@/components/SearchBar";
 import { HotelCard } from "@/components/HotelCard";
@@ -43,6 +44,7 @@ const SORT_OPTIONS = [
 function SearchPageInner() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const { activeSubjectId, recordTelemetry } = useAuth();
   const defaults = getDefaultDates();
 
   const city = searchParams.get("city") || "";
@@ -58,10 +60,9 @@ function SearchPageInner() {
   const minRatingParam = searchParams.get("minRating");
   const amenitiesParam = searchParams.get("amenities");
 
-  // URL query string is the single source of truth for search & sidebar filters.
-  // Tracking requestKey derives `loading` without calling setState synchronously inside useEffect (React 19 rule).
+  // URL query string + active subject identity drive search results & Murmur3 A/B cohort.
   const [cities, setCities] = useState<CitySummary[]>([]);
-  const requestKey = `${city}|${query}|${checkIn}|${checkOut}|${guests}|${rooms}|${maxPriceParam ?? ""}|${minStarsParam ?? ""}|${minRatingParam ?? ""}|${amenitiesParam ?? ""}|${sort}|${page}`;
+  const requestKey = `${activeSubjectId}|${city}|${query}|${checkIn}|${checkOut}|${guests}|${rooms}|${maxPriceParam ?? ""}|${minStarsParam ?? ""}|${minRatingParam ?? ""}|${amenitiesParam ?? ""}|${sort}|${page}`;
   const [fetchState, setFetchState] = useState<{
     key: string;
     results: PagedSearchResponse | null;
@@ -108,7 +109,7 @@ function SearchPageInner() {
   useEffect(() => {
     let active = true;
 
-    searchHotels({
+    searchHotelsWithTelemetry({
       city: city || undefined,
       query: query || undefined,
       checkIn,
@@ -123,9 +124,10 @@ function SearchPageInner() {
       page,
       size: 10,
     })
-      .then((res) => {
+      .then(({ data, telemetry }) => {
         if (active) {
-          setFetchState({ key: requestKey, results: res, error: null });
+          setFetchState({ key: requestKey, results: data, error: null });
+          recordTelemetry(telemetry);
         }
       })
       .catch((err: Error) => {
@@ -139,6 +141,7 @@ function SearchPageInner() {
     };
   }, [
     requestKey,
+    activeSubjectId,
     city,
     query,
     checkIn,
@@ -151,6 +154,7 @@ function SearchPageInner() {
     amenitiesParam,
     sort,
     page,
+    recordTelemetry,
   ]);
 
   const toggleAmenity = (amenity: string) => {
@@ -359,10 +363,33 @@ function SearchPageInner() {
                   {rooms === 1 ? "room" : "rooms"}
                 </span>
                 {results && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700">
-                    <Clock className="h-3 w-3" />
-                    SQL {results.queryDurationMs} ms
-                  </span>
+                  <>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold ${
+                        results.cacheStatus === "HIT"
+                          ? "bg-emerald-50 text-emerald-700"
+                          : results.cacheStatus === "BYPASS"
+                            ? "bg-amber-50 text-amber-800"
+                            : "bg-blue-50 text-blue-700"
+                      }`}
+                    >
+                      <Clock className="h-3 w-3" />
+                      {results.cacheStatus === "HIT"
+                        ? `Cache HIT · ${results.queryDurationMs} ms`
+                        : results.cacheStatus === "BYPASS"
+                          ? `Redis Bypass · ${results.queryDurationMs} ms`
+                          : `Cache MISS (SQL) · ${results.queryDurationMs} ms`}
+                    </span>
+                    <span
+                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                        results.experimentVariant === "TREATMENT"
+                          ? "bg-indigo-50 text-indigo-700"
+                          : "bg-slate-100 text-slate-700"
+                      }`}
+                    >
+                      A/B: {results.experimentVariant} #{results.experimentBucket}
+                    </span>
+                  </>
                 )}
               </p>
             </div>

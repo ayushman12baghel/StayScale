@@ -28,13 +28,15 @@ import {
   getDefaultDates,
   scoreLabel,
 } from "@/lib/api";
-import { getStayScaleUserId, newIdempotencyKey } from "@/lib/user";
+import { useAuth } from "@/lib/auth";
+import { newIdempotencyKey } from "@/lib/user";
 import { HotelDetail, RoomType } from "@/lib/types";
 
 function HotelDetailInner() {
   const params = useParams<{ id: string }>();
   const searchParams = useSearchParams();
   const router = useRouter();
+  const { user, openAuthModal } = useAuth();
   const defaults = getDefaultDates();
 
   const checkIn = searchParams.get("checkIn") || defaults.checkIn;
@@ -79,12 +81,11 @@ function HotelDetailInner() {
     };
   }, [requestKey, params.id, checkIn, checkOut, guests, rooms]);
 
-  /** Acquires a 10-minute Redis checkout hold with Idempotency-Key and navigates to /checkout/[holdId]. */
-  const handleReserveRoom = async (room: RoomType) => {
+  /** Acquires a 10-minute Redis checkout hold under the signed-in account and navigates to /checkout/[holdId]. */
+  const executeReserve = async (room: RoomType) => {
     setHoldError(null);
     setReservingRoomId(room.id);
     try {
-      const userId = getStayScaleUserId();
       const idempotencyKey = newIdempotencyKey("hold");
       const { hold } = await createHold(
         {
@@ -94,14 +95,26 @@ function HotelDetailInner() {
           rooms,
           guests,
         },
-        idempotencyKey,
-        userId
+        idempotencyKey
       );
       router.push(`/checkout/${hold.holdId}`);
     } catch (err) {
       setHoldError(err instanceof Error ? err.message : "Unable to reserve room");
       setReservingRoomId(null);
     }
+  };
+
+  const handleReserveRoom = (room: RoomType) => {
+    if (!user) {
+      openAuthModal(
+        `Sign in to place a 10-minute Redis hold on "${room.name}" and manage it in My Bookings.`,
+        () => {
+          void executeReserve(room);
+        }
+      );
+      return;
+    }
+    void executeReserve(room);
   };
 
   if (loading) {

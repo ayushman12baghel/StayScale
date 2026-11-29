@@ -49,6 +49,22 @@ export interface PagedSearchResponse {
   guests: number;
   rooms: number;
   queryDurationMs: number;
+  cacheStatus: "HIT" | "MISS" | "BYPASS";
+  cacheTtlSeconds: number;
+  experimentVariant: "CONTROL" | "TREATMENT";
+  experimentBucket: number;
+}
+
+export interface SearchTelemetry {
+  traceId: string | null;
+  cacheStatus: "HIT" | "MISS" | "BYPASS";
+  cacheTtlSeconds: number;
+  queryDurationMs: number;
+  experimentVariant: "CONTROL" | "TREATMENT";
+  experimentBucket: number;
+  rateLimitLimit: number | null;
+  rateLimitRemaining: number | null;
+  capturedAt: string;
 }
 
 export interface PricingAdjustment {
@@ -188,4 +204,78 @@ export interface SearchParamsInput {
   sort?: string;
   page?: number;
   size?: number;
+}
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  fullName: string;
+  role: string;
+  experimentId: string;
+  experimentVariant: "CONTROL" | "TREATMENT";
+  experimentBucket: number;
+  createdAt: string;
+}
+
+export interface AuthResponse {
+  token: string;
+  tokenType: string;
+  expiresInSeconds: number;
+  user: UserProfile;
+}
+
+export interface DemoAccount {
+  userId: string;
+  email: string;
+  fullName: string;
+  demoPassword: string;
+  experimentVariant: "CONTROL" | "TREATMENT";
+  experimentBucket: number;
+  rankingStrategy: string;
+}
+
+export interface LabOverview {
+  authenticated: boolean;
+  userEmail: string | null;
+  userFullName: string | null;
+  subjectKey: string;
+  experiment: {
+    experimentId: string;
+    variant: "CONTROL" | "TREATMENT";
+    bucket: number;
+    subjectKey: string;
+    strategyDescription: string;
+  };
+  cache: {
+    redisConnected: boolean;
+    pingLatencyMs: number;
+    activeKeyCount: number;
+    ttlMinSeconds: number;
+    ttlMaxSeconds: number;
+    sampleKeys: Array<{ key: string; ttlSeconds: number }>;
+  };
+  searchRateLimit: {
+    bucket: string;
+    limit: number;
+    remaining: number;
+    refillPerSec: number;
+    bypassed: boolean;
+  };
+  bookingRateLimit: {
+    bucket: string;
+    limit: number;
+    remaining: number;
+    refillPerSec: number;
+    bypassed: boolean;
+  };
+  abFunnel: Array<{
+    variant: "CONTROL" | "TREATMENT";
+    strategyLabel: string;
+    searches: number;
+    holds: number;
+    confirmedBookings: number;
+    cancelledBookings: number;
+    conversionRatePct: number;
+    avgBookingValueMinor: number;
+  }>;
 }
