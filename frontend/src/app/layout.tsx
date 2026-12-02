@@ -41,10 +41,10 @@ export default function RootLayout({
           <footer className="border-t border-slate-200 bg-white py-6 text-xs text-slate-500">
             <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 sm:flex-row sm:px-6">
               <p>
-                <span className="font-semibold text-slate-700">StayScale</span> · Part 3:
-                Redis Search Cache, Lua Token Bucket, JWT Auth &amp; Murmur3 A/B Ranking
+                <span className="font-semibold text-slate-700">StayScale</span> · Part 4:
+                Transactional Outbox, Kafka KRaft (3 Consumer Groups) &amp; DLT
               </p>
-              <p>Next up: Part 4 (Transactional Outbox, Kafka KRaft &amp; Async Worker)</p>
+              <p>Next up: Part 5 (Hybrid AI Natural-Language Search: Ollama + Gemini)</p>
             </div>
           </footer>
         </AuthProvider>

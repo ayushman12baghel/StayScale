@@ -12,6 +12,8 @@ import {
   Loader2,
   AlertCircle,
   ShieldCheck,
+  MailCheck,
+  RefreshCw,
 } from "lucide-react";
 import { fetchMyBookings, cancelBooking, formatINR } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -28,29 +30,31 @@ export default function MyBookingsPage() {
   }>({ loadedUserId: "", bookings: [], error: null });
   const [actionError, setActionError] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [refreshTick, setRefreshTick] = useState(0);
 
-  const loading = Boolean(user) && fetchState.loadedUserId !== user?.id;
+  const loading = Boolean(user) && fetchState.loadedUserId !== `${user?.id}|${refreshTick}`;
   const bookings = user ? fetchState.bookings : [];
   const error = actionError || fetchState.error;
 
   useEffect(() => {
     if (!hydrated || !user) return;
     let active = true;
+    const key = `${user.id}|${refreshTick}`;
     fetchMyBookings()
       .then((list) => {
         if (active) {
-          setFetchState({ loadedUserId: user.id, bookings: list, error: null });
+          setFetchState({ loadedUserId: key, bookings: list, error: null });
         }
       })
       .catch((err: Error) => {
         if (active) {
-          setFetchState({ loadedUserId: user.id, bookings: [], error: err.message });
+          setFetchState({ loadedUserId: key, bookings: [], error: err.message });
         }
       });
     return () => {
       active = false;
     };
-  }, [hydrated, user]);
+  }, [hydrated, user, refreshTick]);
 
   const handleCancel = async (bookingId: string) => {
     if (!user) return;
@@ -115,13 +119,23 @@ export default function MyBookingsPage() {
           )}
         </div>
 
-        <Link
-          href="/search"
-          className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700"
-        >
-          <Compass className="h-4 w-4" />
-          <span>Book Another Stay</span>
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setRefreshTick((t) => t + 1)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            <span>Refresh Receipts</span>
+          </button>
+          <Link
+            href="/search"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700"
+          >
+            <Compass className="h-4 w-4" />
+            <span>Book Another Stay</span>
+          </Link>
+        </div>
       </div>
 
       {error && (
@@ -199,6 +213,20 @@ export default function MyBookingsPage() {
                             {b.experimentVariant}
                           </span>
                         )}
+                        <span
+                          className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                            b.receiptStatus
+                              ? "bg-blue-50 text-blue-700"
+                              : "bg-amber-50 text-amber-800"
+                          }`}
+                        >
+                          <MailCheck className="h-3 w-3" />
+                          {b.receiptStatus === "DISPATCHED"
+                            ? "Kafka Receipt Dispatched"
+                            : b.receiptStatus === "CANCELLED_NOTIFIED"
+                              ? "Cancel Notice Sent"
+                              : "Outbox Receipt Queued"}
+                        </span>
                       </div>
 
                       <Link href={`/hotels/${b.hotelId}?checkIn=${b.checkIn}&checkOut=${b.checkOut}`}>
