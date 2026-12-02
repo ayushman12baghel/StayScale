@@ -1,5 +1,7 @@
 package com.stayscale.core.lab;
 
+import com.stayscale.core.ai.HybridAiSearchService;
+import com.stayscale.core.ai.HybridAiSearchService.AiDiagnostics;
 import com.stayscale.core.cache.SearchCacheService;
 import com.stayscale.core.cache.SearchCacheService.CacheInspection;
 import com.stayscale.core.config.TraceIdFilter;
@@ -44,19 +46,22 @@ public class LabController {
     private final ExperimentService experimentService;
     private final ExperimentMetricsService experimentMetricsService;
     private final OutboxRepository outboxRepository;
+    private final HybridAiSearchService hybridAiSearchService;
 
     public LabController(
             SearchCacheService searchCacheService,
             TokenBucketRateLimiter rateLimiter,
             ExperimentService experimentService,
             ExperimentMetricsService experimentMetricsService,
-            OutboxRepository outboxRepository
+            OutboxRepository outboxRepository,
+            HybridAiSearchService hybridAiSearchService
     ) {
         this.searchCacheService = searchCacheService;
         this.rateLimiter = rateLimiter;
         this.experimentService = experimentService;
         this.experimentMetricsService = experimentMetricsService;
         this.outboxRepository = outboxRepository;
+        this.hybridAiSearchService = hybridAiSearchService;
     }
 
     @GetMapping("/overview")
@@ -81,7 +86,8 @@ public class LabController {
                 cache,
                 searchQuota,
                 bookingQuota,
-                funnel
+                funnel,
+                hybridAiSearchService.getDiagnostics()
         );
     }
 
@@ -89,6 +95,12 @@ public class LabController {
     public Map<String, Object> flushSearchCache() {
         long flushed = searchCacheService.evictAllSearchCache();
         return Map.of("flushedKeys", flushed);
+    }
+
+    @PostMapping("/ai/cache/flush")
+    public Map<String, Object> flushAiIntentCache() {
+        long flushed = hybridAiSearchService.flushIntentCache();
+        return Map.of("flushedIntentKeys", flushed);
     }
 
     /** Returns live Transactional Outbox backlog, dispatched worker receipts, consumer group counts, and DLT records. */
@@ -159,7 +171,8 @@ public class LabController {
             CacheInspection cache,
             RateLimitStatus searchRateLimit,
             RateLimitStatus bookingRateLimit,
-            List<VariantFunnelRow> abFunnel
+            List<VariantFunnelRow> abFunnel,
+            AiDiagnostics aiStatus
     ) {}
 
     public record Part4EventsResponse(
