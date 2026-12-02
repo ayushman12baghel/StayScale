@@ -7,6 +7,7 @@ import {
   HotelDetail,
   LabOverview,
   PagedSearchResponse,
+  Part4EventsTelemetry,
   SearchParamsInput,
   SearchTelemetry,
   UserProfile,
@@ -320,6 +321,28 @@ export async function fetchLabOverview(): Promise<LabOverview> {
 
 export async function flushLabSearchCache(): Promise<{ flushedKeys: number }> {
   const res = await fetch(`${API_BASE}/api/v1/lab/cache/flush`, {
+    method: "POST",
+    headers: getRequestIdentityHeaders(),
+  });
+  if (!res.ok) await throwApiError(res);
+  return res.json();
+}
+
+export async function fetchPart4Events(): Promise<Part4EventsTelemetry> {
+  const res = await fetch(`${API_BASE}/api/v1/lab/events`, {
+    headers: getRequestIdentityHeaders(),
+    cache: "no-store",
+  });
+  if (!res.ok) await throwApiError(res);
+  return res.json();
+}
+
+export async function triggerPoisonOutboxEvent(): Promise<{
+  eventId: string;
+  eventType: string;
+  message: string;
+}> {
+  const res = await fetch(`${API_BASE}/api/v1/lab/outbox/poison`, {
     method: "POST",
     headers: getRequestIdentityHeaders(),
   });

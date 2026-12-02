@@ -188,6 +188,8 @@ export interface BookingResponse {
   experimentVariant: string;
   cancelledAt: string | null;
   createdAt: string;
+  receiptStatus: string | null;
+  receiptDispatchedAt: string | null;
 }
 
 export interface SearchParamsInput {
@@ -277,5 +279,47 @@ export interface LabOverview {
     cancelledBookings: number;
     conversionRatePct: number;
     avgBookingValueMinor: number;
+  }>;
+}
+
+export interface Part4EventsTelemetry {
+  outboxStats: {
+    pendingCount: number;
+    publishedCount: number;
+    retryingCount: number;
+  };
+  consumerGroupProcessedCounts: Record<string, number>;
+  recentOutbox: Array<{
+    id: string;
+    aggregateId: string;
+    eventType: string;
+    traceId: string | null;
+    published: boolean;
+    attempts: number;
+    lastError: string | null;
+    createdAt: string;
+    publishedAt: string | null;
+  }>;
+  recentReceipts: Array<{
+    id: string;
+    bookingId: string;
+    eventId: string;
+    userId: string;
+    recipientEmail: string;
+    subject: string;
+    receiptSummary: string;
+    status: string;
+    dispatchedAt: string;
+  }>;
+  recentDlt: Array<{
+    id: string;
+    topic: string;
+    originalTopic: string | null;
+    partitionId: number | null;
+    offsetId: number | null;
+    eventKey: string | null;
+    eventType: string | null;
+    errorMessage: string | null;
+    receivedAt: string;
   }>;
 }
