@@ -1,6 +1,7 @@
 package com.stayscale.core.service;
 
 import com.stayscale.core.cache.SearchCacheService;
+import com.stayscale.core.config.TraceIdFilter;
 import com.stayscale.core.dto.BookingResponse;
 import com.stayscale.core.dto.ConfirmBookingRequest;
 import com.stayscale.core.dto.CreateHoldRequest;
@@ -12,14 +13,19 @@ import com.stayscale.core.exception.ResourceNotFoundException;
 import com.stayscale.core.experiment.ExperimentMetricsService;
 import com.stayscale.core.experiment.ExperimentService;
 import com.stayscale.core.experiment.ExperimentService.ExperimentAssignment;
+import com.stayscale.core.outbox.BookingEventPayload;
+import com.stayscale.core.outbox.OutboxRepository;
 import com.stayscale.core.pricing.DynamicPricingEngine;
 import com.stayscale.core.pricing.DynamicPricingEngine.NightInventorySnapshot;
 import com.stayscale.core.pricing.PriceQuoteResponse;
 import com.stayscale.core.repository.BookingRepository;
 import com.stayscale.core.repository.BookingRepository.RoomOfferRow;
+import org.slf4j.MDC;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -49,6 +55,7 @@ public class BookingService {
     private final SearchCacheService searchCacheService;
     private final ExperimentService experimentService;
     private final ExperimentMetricsService experimentMetricsService;
+    private final OutboxRepository outboxRepository;
 
     public BookingService(
             BookingRepository bookingRepository,
@@ -57,7 +64,8 @@ public class BookingService {
             IdempotencyService idempotencyService,
             SearchCacheService searchCacheService,
             ExperimentService experimentService,
-            ExperimentMetricsService experimentMetricsService
+            ExperimentMetricsService experimentMetricsService,
+            OutboxRepository outboxRepository
     ) {
         this.bookingRepository = bookingRepository;
         this.redisHoldService = redisHoldService;
@@ -66,6 +74,7 @@ public class BookingService {
         this.searchCacheService = searchCacheService;
         this.experimentService = experimentService;
         this.experimentMetricsService = experimentMetricsService;
+        this.outboxRepository = outboxRepository;
     }
 
     public IdempotentOutcome<HoldResponse> createHold(String rawIdempotencyKey, String userId, CreateHoldRequest req) {
@@ -181,7 +190,7 @@ public class BookingService {
         HoldResponse hold = redisHoldService.getActiveHold(req.holdId().trim());
         verifyHoldOwnership(hold, effectiveUserId);
 
-        bookingRepository.lockAndDecrementInventory(
+        int remainingMinAvailability = bookingRepository.lockAndDecrementInventory(
                 hold.roomTypeId(),
                 hold.checkIn(),
                 hold.checkOut(),
@@ -217,6 +226,9 @@ public class BookingService {
         BookingResponse confirmed = bookingRepository.findBookingById(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found after confirmation"));
 
+        // Write Transactional Outbox row inside the exact same DB commit as bookings + inventory.
+        outboxRepository.insertBookingEvent(toEventPayload("BOOKING_CONFIRMED", confirmed, remainingMinAvailability));
+
         idempotencyService.store(key, "POST:/api/v1/bookings/confirm", requestHash, 201, confirmed);
         redisHoldService.consumeHold(hold);
         searchCacheService.evictAllSearchCache();
@@ -244,9 +256,41 @@ public class BookingService {
         }
 
         BookingResponse cancelled = bookingRepository.lockAndCancelBooking(bookingId, requestingUserId);
+        int remainingMinAvailability = bookingRepository.findMinRemainingAvailability(
+                cancelled.roomTypeId(), cancelled.checkIn(), cancelled.checkOut());
+        outboxRepository.insertBookingEvent(toEventPayload("BOOKING_CANCELLED", cancelled, remainingMinAvailability));
+
         idempotencyService.store(key, endpoint, requestHash, 200, cancelled);
         searchCacheService.evictAllSearchCache();
         return new IdempotentOutcome<>(200, cancelled, false);
+    }
+
+    private BookingEventPayload toEventPayload(String eventType, BookingResponse b, int remainingMinAvailability) {
+        return new BookingEventPayload(
+                UUID.randomUUID(),
+                eventType,
+                b.id(),
+                b.userId(),
+                b.hotelId(),
+                b.hotelName(),
+                b.hotelCity(),
+                b.roomTypeId(),
+                b.roomName(),
+                b.checkIn(),
+                b.checkOut(),
+                b.roomsCount(),
+                b.guestsCount(),
+                b.totalPriceMinor(),
+                b.currency(),
+                b.guestName(),
+                b.guestEmail(),
+                b.paymentReference(),
+                b.experimentVariant(),
+                remainingMinAvailability,
+                false,
+                MDC.get(TraceIdFilter.MDC_TRACE_KEY),
+                Instant.now()
+        );
     }
 
     @Transactional(readOnly = true)

@@ -95,7 +95,7 @@ public class BookingRepository {
      * Acquires pessimistic PostgreSQL row locks in ascending {@code stay_date} order (deadlock-free by construction),
      * verifies availability across every stayed night, and decrements {@code available_rooms} atomically.
      */
-    public void lockAndDecrementInventory(UUID roomTypeId, LocalDate checkIn, LocalDate checkOut, int roomsRequested) {
+    public int lockAndDecrementInventory(UUID roomTypeId, LocalDate checkIn, LocalDate checkOut, int roomsRequested) {
         int expectedNights = (int) ChronoUnit.DAYS.between(checkIn, checkOut);
 
         String lockSql = """
@@ -119,11 +119,13 @@ public class BookingRepository {
         if (lockedRows.size() != expectedNights) {
             throw new InventoryConflictException("Room inventory is not open for all selected dates");
         }
+        int minRemainingAfter = Integer.MAX_VALUE;
         for (LockedNightRow row : lockedRows) {
             if (row.availableRooms() < roomsRequested) {
                 throw new InventoryConflictException(
                         "Insufficient inventory remaining on " + row.stayDate() + " during final confirmation");
             }
+            minRemainingAfter = Math.min(minRemainingAfter, row.availableRooms() - roomsRequested);
         }
 
         String updateSql = """
@@ -139,6 +141,21 @@ public class BookingRepository {
         if (updated != expectedNights) {
             throw new InventoryConflictException("Concurrent update conflicted during inventory decrement");
         }
+        return minRemainingAfter == Integer.MAX_VALUE ? 0 : minRemainingAfter;
+    }
+
+    public int findMinRemainingAvailability(UUID roomTypeId, LocalDate checkIn, LocalDate checkOut) {
+        Integer minAvail = jdbc.queryForObject("""
+                SELECT COALESCE(MIN(available_rooms), 0)
+                FROM room_inventory_by_date
+                WHERE room_type_id = :roomTypeId
+                  AND stay_date >= :checkIn
+                  AND stay_date < :checkOut
+                """, new MapSqlParameterSource()
+                .addValue("roomTypeId", roomTypeId)
+                .addValue("checkIn", checkIn)
+                .addValue("checkOut", checkOut), Integer.class);
+        return minAvail != null ? minAvail : 0;
     }
 
     public UUID insertConfirmedBooking(
@@ -323,10 +340,13 @@ public class BookingRepository {
                        b.payment_reference,
                        b.experiment_variant,
                        b.cancelled_at,
-                       b.created_at
+                       b.created_at,
+                       br.status AS receipt_status,
+                       br.dispatched_at AS receipt_dispatched_at
                 FROM bookings b
                 JOIN hotels h ON h.id = b.hotel_id
                 JOIN room_types rt ON rt.id = b.room_type_id
+                LEFT JOIN booking_receipts br ON br.booking_id = b.id
                 """;
     }
 
@@ -342,6 +362,7 @@ public class BookingRepository {
 
         OffsetDateTime cancelledOdt = rs.getObject("cancelled_at", OffsetDateTime.class);
         OffsetDateTime createdOdt = rs.getObject("created_at", OffsetDateTime.class);
+        OffsetDateTime receiptOdt = rs.getObject("receipt_dispatched_at", OffsetDateTime.class);
 
         return new BookingResponse(
                 rs.getObject("id", UUID.class),
@@ -369,7 +390,9 @@ public class BookingRepository {
                 rs.getString("payment_reference"),
                 rs.getString("experiment_variant"),
                 cancelledOdt != null ? cancelledOdt.toInstant() : null,
-                createdOdt != null ? createdOdt.toInstant() : Instant.now()
+                createdOdt != null ? createdOdt.toInstant() : Instant.now(),
+                rs.getString("receipt_status"),
+                receiptOdt != null ? receiptOdt.toInstant() : null
         );
     }
 
