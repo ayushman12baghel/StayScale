@@ -1,4 +1,4 @@
-6package com.stayscale.core.cache;
+package com.stayscale.core.cache;
 
 import com.stayscale.core.dto.HotelSearchCriteria;
 import com.stayscale.core.dto.PagedSearchResponse;
