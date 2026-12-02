@@ -36,7 +36,7 @@ export function Navbar() {
               </span>
             </div>
             <p className="text-[11px] font-medium text-slate-500 leading-none">
-              Agoda-style End-to-End Lab
+              Curated Stays &amp; Resorts
             </p>
           </div>
         </Link>

@@ -280,6 +280,47 @@ export interface LabOverview {
     conversionRatePct: number;
     avgBookingValueMinor: number;
   }>;
+  aiStatus?: AiDiagnostics;
+}
+
+export interface ParsedSearchFilters {
+  city: string | null;
+  query: string | null;
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+  rooms: number;
+  maxPriceMinor: number | null;
+  minRating: number | null;
+  minStars: number | null;
+  amenities: string[];
+  sort: string;
+}
+
+export interface NaturalSearchResponse {
+  originalQuery: string;
+  parsedFilters: ParsedSearchFilters;
+  results: PagedSearchResponse;
+  providerUsed: string;
+  modelName: string;
+  degradedMode: boolean;
+  intentCacheHit: boolean;
+  circuitBreakerState: string;
+  parseLatencyMs: number;
+  explanation: string;
+}
+
+export interface AiDiagnostics {
+  configuredProvider: string;
+  activeModel: string;
+  llmBeanActive: boolean;
+  circuitBreakerState: string;
+  timeoutMs: number;
+  activeIntentCacheKeys: number;
+  totalQueries: number;
+  intentCacheHits: number;
+  llmSuccessCount: number;
+  fallbackCount: number;
 }
 
 export interface Part4EventsTelemetry {

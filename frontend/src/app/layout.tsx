@@ -41,10 +41,10 @@ export default function RootLayout({
           <footer className="border-t border-slate-200 bg-white py-6 text-xs text-slate-500">
             <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 sm:flex-row sm:px-6">
               <p>
-                <span className="font-semibold text-slate-700">StayScale</span> · Part 4:
-                Transactional Outbox, Kafka KRaft (3 Consumer Groups) &amp; DLT
+                <span className="font-semibold text-slate-700">StayScale</span> · Curated
+                Resorts, Boutique Hotels &amp; Instant Booking
               </p>
-              <p>Next up: Part 5 (Hybrid AI Natural-Language Search: Ollama + Gemini)</p>
+              <p>Powered by Multi-Night Availability, Dynamic Pricing &amp; AI Trip Search</p>
             </div>
           </footer>
         </AuthProvider>

@@ -15,6 +15,7 @@ interface SearchBarProps {
   initialGuests?: number;
   initialRooms?: number;
   compact?: boolean;
+  embedded?: boolean;
 }
 
 export function SearchBar({
@@ -26,6 +27,7 @@ export function SearchBar({
   initialGuests = 2,
   initialRooms = 1,
   compact = false,
+  embedded = false,
 }: SearchBarProps) {
   const router = useRouter();
   const defaults = getDefaultDates();
@@ -63,9 +65,13 @@ export function SearchBar({
   return (
     <form
       onSubmit={handleSubmit}
-      className={`rounded-2xl bg-white shadow-xl ring-1 ring-slate-200 ${
-        compact ? "p-3" : "p-4 sm:p-5"
-      }`}
+      className={
+        embedded
+          ? ""
+          : `rounded-2xl bg-white shadow-xl ring-1 ring-slate-200 ${
+              compact ? "p-3" : "p-4 sm:p-5"
+            }`
+      }
     >
       <div className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end">
         {/* Destination */}

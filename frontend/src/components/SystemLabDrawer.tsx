@@ -16,19 +16,23 @@ import {
   Send,
   MailCheck,
   Skull,
+  Bot,
+  Cpu,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import {
   ApiError,
   fetchLabOverview,
   fetchPart4Events,
+  flushAiIntentCache,
   flushLabSearchCache,
   formatINR,
   getDefaultDates,
+  searchHotelsNatural,
   searchHotelsWithTelemetry,
   triggerPoisonOutboxEvent,
 } from "@/lib/api";
-import { LabOverview, Part4EventsTelemetry } from "@/lib/types";
+import { LabOverview, NaturalSearchResponse, Part4EventsTelemetry } from "@/lib/types";
 
 export function SystemLabDrawer() {
   const {
@@ -41,7 +45,7 @@ export function SystemLabDrawer() {
     signIn,
   } = useAuth();
 
-  const [activeTab, setActiveTab] = useState<"part3" | "part4">("part3");
+  const [activeTab, setActiveTab] = useState<"part3" | "part4" | "part5">("part3");
   const [overview, setOverview] = useState<LabOverview | null>(null);
   const [part4, setPart4] = useState<Part4EventsTelemetry | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -64,6 +68,9 @@ export function SystemLabDrawer() {
 
   const [poisonStatus, setPoisonStatus] = useState<string | null>(null);
   const [poisonBusy, setPoisonBusy] = useState(false);
+
+  const [aiProbeResult, setAiProbeResult] = useState<NaturalSearchResponse | null>(null);
+  const [aiProbeBusy, setAiProbeBusy] = useState(false);
 
   const loadAll = useCallback(async () => {
     setRefreshing(true);
@@ -215,6 +222,33 @@ export function SystemLabDrawer() {
     }
   };
 
+  const handleFlushAiCache = async () => {
+    setLabError(null);
+    try {
+      await flushAiIntentCache();
+      await loadAll();
+    } catch (err) {
+      setLabError(err instanceof Error ? err.message : "AI intent cache flush failed");
+    }
+  };
+
+  const handleRunAiProbe = async () => {
+    setAiProbeBusy(true);
+    setLabError(null);
+    try {
+      const { data, telemetry } = await searchHotelsNatural(
+        "Beachfront 5-star Goa resort with pool under 12000 for 2 guests"
+      );
+      setAiProbeResult(data);
+      recordTelemetry(telemetry);
+      await loadAll();
+    } catch (err) {
+      setLabError(err instanceof Error ? err.message : "AI probe failed");
+    } finally {
+      setAiProbeBusy(false);
+    }
+  };
+
   if (!isLabOpen) {
     return null;
   }
@@ -239,7 +273,7 @@ export function SystemLabDrawer() {
                   System Lab Inspector
                 </h2>
                 <p className="text-[11px] text-slate-500">
-                  Parts 3 &amp; 4 Telemetry · Cache, Rate Limit, A/B, Outbox &amp; Kafka
+                  Parts 3–5 Telemetry · Cache, A/B, Kafka &amp; Hybrid AI
                 </p>
               </div>
             </div>
@@ -265,7 +299,7 @@ export function SystemLabDrawer() {
             </div>
           </div>
 
-          <div className="mt-3 grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-xs font-bold">
+          <div className="mt-3 grid grid-cols-3 rounded-xl bg-slate-100 p-1 text-xs font-bold">
             <button
               type="button"
               onClick={() => setActiveTab("part3")}
@@ -275,7 +309,7 @@ export function SystemLabDrawer() {
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              Part 3 · Cache, Limiter &amp; A/B
+              Part 3 · Cache &amp; A/B
             </button>
             <button
               type="button"
@@ -286,7 +320,18 @@ export function SystemLabDrawer() {
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              Part 4 · Outbox, Kafka &amp; DLT
+              Part 4 · Kafka &amp; DLT
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("part5")}
+              className={`rounded-lg py-1.5 transition ${
+                activeTab === "part5"
+                  ? "bg-white text-indigo-700 shadow-2xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Part 5 · Hybrid AI
             </button>
           </div>
         </div>
@@ -595,7 +640,7 @@ export function SystemLabDrawer() {
                 </div>
               )}
             </>
-          ) : (
+          ) : activeTab === "part4" ? (
             <>
               {/* Part 4 Tab: Outbox + Kafka 3 Groups + Receipts + DLT */}
               <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-3">
@@ -762,6 +807,174 @@ export function SystemLabDrawer() {
                     ))}
                   </div>
                 )}
+              </div>
+            </>
+          ) : (
+            <>
+              {/* Part 5 Tab: Hybrid AI Search + Spring AI @Tool + Resilience4j CircuitBreaker */}
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-slate-700">
+                    <Bot className="h-4 w-4 text-indigo-600" />
+                    <span>Hybrid AI Search Engine</span>
+                  </div>
+                  {overview?.aiStatus && (
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                        overview.aiStatus.circuitBreakerState === "CLOSED"
+                          ? "bg-emerald-50 text-emerald-700"
+                          : "bg-amber-50 text-amber-800"
+                      }`}
+                    >
+                      CB: {overview.aiStatus.circuitBreakerState}
+                    </span>
+                  )}
+                </div>
+
+                {overview?.aiStatus ? (
+                  <>
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div className="rounded-xl bg-slate-50 p-2.5">
+                        <p className="text-[10px] font-semibold uppercase text-slate-400">
+                          Configured Provider
+                        </p>
+                        <p className="mt-0.5 font-extrabold text-slate-900">
+                          {overview.aiStatus.configuredProvider} ·{" "}
+                          <span className="font-mono text-indigo-700">
+                            {overview.aiStatus.activeModel}
+                          </span>
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-slate-50 p-2.5">
+                        <p className="text-[10px] font-semibold uppercase text-slate-400">
+                          LLM Bean &amp; Ceiling
+                        </p>
+                        <p className="mt-0.5 font-extrabold text-slate-900">
+                          {overview.aiStatus.llmBeanActive ? "Bean Ready" : "Offline / Fallback"} ·{" "}
+                          {overview.aiStatus.timeoutMs}ms
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-4 gap-2 rounded-xl bg-indigo-50/70 p-3 text-center text-xs">
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase text-slate-500">
+                          Total
+                        </p>
+                        <p className="mt-0.5 font-extrabold text-slate-900">
+                          {overview.aiStatus.totalQueries}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase text-slate-500">
+                          Intent Hits
+                        </p>
+                        <p className="mt-0.5 font-extrabold text-indigo-700">
+                          {overview.aiStatus.intentCacheHits}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase text-slate-500">
+                          @Tool LLM
+                        </p>
+                        <p className="mt-0.5 font-extrabold text-emerald-700">
+                          {overview.aiStatus.llmSuccessCount}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase text-slate-500">
+                          Fallbacks
+                        </p>
+                        <p className="mt-0.5 font-extrabold text-amber-700">
+                          {overview.aiStatus.fallbackCount}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                      <span className="text-[11px] font-semibold text-slate-600">
+                        Redis AI Intent Keys:{" "}
+                        <strong className="font-mono text-indigo-700">
+                          {overview.aiStatus.activeIntentCacheKeys}
+                        </strong>
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleFlushAiCache}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>Flush AI Cache</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={aiProbeBusy}
+                          onClick={handleRunAiProbe}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-60"
+                        >
+                          <Cpu className="h-3.5 w-3.5" />
+                          <span>
+                            {aiProbeBusy ? "Running..." : "Test Natural Query"}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-xs text-slate-500">
+                    Click Refresh to load Part 5 AI diagnostics from{" "}
+                    <code className="rounded bg-slate-100 px-1">/api/v1/lab/overview</code>.
+                  </p>
+                )}
+              </div>
+
+              {aiProbeResult && (
+                <div className="rounded-2xl border border-indigo-200 bg-white p-4 shadow-xs space-y-2 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-extrabold text-slate-900">
+                      Live Parse Telemetry
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                        aiProbeResult.intentCacheHit
+                          ? "bg-indigo-100 text-indigo-800"
+                          : !aiProbeResult.degradedMode
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-amber-100 text-amber-800"
+                      }`}
+                    >
+                      {aiProbeResult.providerUsed} · {aiProbeResult.parseLatencyMs}ms
+                      {aiProbeResult.degradedMode ? " (degradedMode)" : ""}
+                    </span>
+                  </div>
+                  <p className="text-slate-600">{aiProbeResult.explanation}</p>
+                  <pre className="max-h-44 overflow-auto rounded-xl bg-slate-900 p-2.5 font-mono text-[11px] text-sky-200">
+                    {JSON.stringify(aiProbeResult.parsedFilters, null, 2)}
+                  </pre>
+                </div>
+              )}
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-1.5 text-xs text-slate-600">
+                <p className="font-bold text-slate-800">Architecture Guarantees</p>
+                <ul className="list-disc pl-4 space-y-1 text-[11px]">
+                  <li>
+                    Spring AI <code className="rounded bg-slate-100 px-1">@Tool</code>{" "}
+                    (<code className="rounded bg-slate-100 px-1">applyHotelSearchFilters</code>)
+                    maps English queries to validated{" "}
+                    <code className="rounded bg-slate-100 px-1">ParsedSearchFilters</code>.
+                  </li>
+                  <li>
+                    Resilience4j <code className="rounded bg-slate-100 px-1">TimeLimiter</code>{" "}
+                    (4.0s) + <code className="rounded bg-slate-100 px-1">CircuitBreaker</code>{" "}
+                    degrade gracefully to <code className="rounded bg-slate-100 px-1">DeterministicFallbackParser</code>{" "}
+                    whenever Ollama / Gemini is unavailable or slow.
+                  </li>
+                  <li>
+                    Normalized intent keys cache parsed filters in Redis (`stayscale:ai:intent:*`)
+                    to skip redundant LLM calls on repeated phrasing.
+                  </li>
+                </ul>
               </div>
             </>
           )}

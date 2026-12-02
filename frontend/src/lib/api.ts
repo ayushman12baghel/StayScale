@@ -6,6 +6,7 @@ import {
   HoldResponse,
   HotelDetail,
   LabOverview,
+  NaturalSearchResponse,
   PagedSearchResponse,
   Part4EventsTelemetry,
   SearchParamsInput,
@@ -121,20 +122,13 @@ export async function searchHotels(
   return data;
 }
 
-export async function searchHotelsWithTelemetry(
-  params: SearchParamsInput
-): Promise<{ data: PagedSearchResponse; telemetry: SearchTelemetry }> {
-  const qs = buildSearchQueryString(params);
-  const res = await fetch(`${API_BASE}/api/v1/hotels/search?${qs}`, {
-    headers: getRequestIdentityHeaders(),
-    cache: "no-store",
-  });
-  if (!res.ok) await throwApiError(res);
-
-  const data: PagedSearchResponse = await res.json();
+function extractSearchTelemetry(
+  res: Response,
+  data: PagedSearchResponse
+): SearchTelemetry {
   const limitRaw = res.headers.get("X-RateLimit-Limit");
   const remRaw = res.headers.get("X-RateLimit-Remaining");
-  const telemetry: SearchTelemetry = {
+  return {
     traceId: res.headers.get("X-Trace-Id"),
     cacheStatus:
       (res.headers.get("X-Cache-Status") as SearchTelemetry["cacheStatus"]) ||
@@ -153,7 +147,49 @@ export async function searchHotelsWithTelemetry(
     rateLimitRemaining: remRaw !== null ? Number(remRaw) : null,
     capturedAt: new Date().toISOString(),
   };
-  return { data, telemetry };
+}
+
+export async function searchHotelsWithTelemetry(
+  params: SearchParamsInput
+): Promise<{ data: PagedSearchResponse; telemetry: SearchTelemetry }> {
+  const qs = buildSearchQueryString(params);
+  const res = await fetch(`${API_BASE}/api/v1/hotels/search?${qs}`, {
+    headers: getRequestIdentityHeaders(),
+    cache: "no-store",
+  });
+  if (!res.ok) await throwApiError(res);
+
+  const data: PagedSearchResponse = await res.json();
+  return { data, telemetry: extractSearchTelemetry(res, data) };
+}
+
+export async function searchHotelsNatural(
+  query: string,
+  page = 0,
+  size = 10
+): Promise<{ data: NaturalSearchResponse; telemetry: SearchTelemetry }> {
+  const res = await fetch(`${API_BASE}/api/v1/hotels/search/natural`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...getRequestIdentityHeaders(),
+    },
+    body: JSON.stringify({ query, page, size }),
+    cache: "no-store",
+  });
+  if (!res.ok) await throwApiError(res);
+
+  const data: NaturalSearchResponse = await res.json();
+  return { data, telemetry: extractSearchTelemetry(res, data.results) };
+}
+
+export async function flushAiIntentCache(): Promise<{ flushedIntentKeys: number }> {
+  const res = await fetch(`${API_BASE}/api/v1/lab/ai/cache/flush`, {
+    method: "POST",
+    headers: getRequestIdentityHeaders(),
+  });
+  if (!res.ok) await throwApiError(res);
+  return res.json();
 }
 
 export async function fetchHotelDetail(

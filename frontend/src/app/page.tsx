@@ -16,7 +16,7 @@ import {
   getDefaultDates,
 } from "@/lib/api";
 import { CitySummary, HotelSearchItem } from "@/lib/types";
-import { SearchBar } from "@/components/SearchBar";
+import { SearchDock } from "@/components/SearchDock";
 
 export const dynamic = "force-dynamic";
 
@@ -62,20 +62,19 @@ export default async function HomePage() {
           <div className="max-w-3xl">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-sky-200 ring-1 ring-white/20 backdrop-blur">
               <Sparkles className="h-3.5 w-3.5" />
-              Part 1 Live · Multi-Night Date-Partitioned Inventory
+              Handpicked Stays Across India &amp; Southeast Asia
             </span>
             <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-white sm:text-5xl">
               Search, compare &amp; book curated stays across Asia.
             </h1>
             <p className="mt-3 text-base text-slate-200 sm:text-lg">
-              Built end-to-end to learn real OTA engineering: 100 properties, 90-day
-              daily room inventory, indexed multi-night SQL queries, and dynamic
-              availability.
+              Discover coastal villas, heritage palaces, and city retreats with real-time
+              availability, free cancellation options, and AI trip search.
             </p>
           </div>
 
           <div className="mt-8">
-            <SearchBar
+            <SearchDock
               cities={cities}
               initialCheckIn={defaults.checkIn}
               initialCheckOut={defaults.checkOut}
@@ -253,39 +252,37 @@ export default async function HomePage() {
         </section>
       )}
 
-      {/* Architecture Highlights Strip */}
+      {/* Traveler Guarantees Strip */}
       <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
             <Database className="h-5 w-5 text-blue-600" />
             <h3 className="mt-2 text-sm font-bold text-slate-900">
-              Date-Partitioned Inventory
+              Verified Night-by-Night Availability
             </h3>
             <p className="mt-1 text-xs text-slate-600">
-              Every search checks discrete daily rows in{" "}
-              <code className="rounded bg-slate-100 px-1">room_inventory_by_date</code>{" "}
-              across every night in your stay range.
+              Every search checks real room inventory across all nights of your stay so
+              shown rooms are genuinely bookable.
             </p>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-5">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
             <ShieldCheck className="h-5 w-5 text-emerald-600" />
             <h3 className="mt-2 text-sm font-bold text-slate-900">
-              Next Phase: Zero Oversell Locking
+              10-Minute Checkout Rate Lock
             </h3>
             <p className="mt-1 text-xs text-slate-600">
-              Part 2 adds 10-minute Redis checkout holds, ascending-date Postgres{" "}
-              <code className="rounded bg-slate-100 px-1">SELECT FOR UPDATE</code>,
-              and idempotent booking confirmation.
+              Reserve your selected room temporarily during checkout with transparent
+              nightly breakdowns and instant confirmation receipts.
             </p>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-5">
-            <Sparkles className="h-5 w-5 text-amber-600" />
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+            <Sparkles className="h-5 w-5 text-indigo-600" />
             <h3 className="mt-2 text-sm font-bold text-slate-900">
-              Later: A/B Ranking, Kafka &amp; Ollama AI
+              AI Trip Finder &amp; Instant Filtering
             </h3>
             <p className="mt-1 text-xs text-slate-600">
-              Parts 3–5 layer on Murmur3 A/B ranking experiments, async fulfillment
-              events, and local RTX Ollama -&gt; Gemini natural-language search.
+              Search in everyday English by budget, stars, destination, and facilities,
+              then refine live with one-click filter chips.
             </p>
           </div>
         </div>
