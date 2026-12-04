@@ -190,8 +190,8 @@ function HotelDetailInner() {
               onClick={() => setSelectedPhoto(imgUrl)}
               className={`relative h-24 overflow-hidden rounded-xl border-2 transition sm:h-46 ${
                 activePhoto === imgUrl
-                  ? "border-blue-600 ring-2 ring-blue-200"
-                  : "border-transparent opacity-85 hover:opacity-100"
+                  ? "border-black ring-2 ring-black/10"
+                  : "border-transparent opacity-80 hover:opacity-100"
               }`}
             >
               <Image
@@ -209,54 +209,54 @@ function HotelDetailInner() {
       {/* Hotel Title + Location Sidebar */}
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="lg:col-span-8 space-y-6">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="rounded-2xl border border-neutral-200 bg-white p-6">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <div className="flex items-center gap-1 text-amber-400">
+                <div className="flex items-center gap-1 text-neutral-900">
                   {Array.from({ length: hotel.starRating }).map((_, idx) => (
                     <Star key={idx} className="h-4 w-4 fill-current" />
                   ))}
-                  <span className="ml-1 text-xs font-semibold text-slate-500">
+                  <span className="ml-1.5 text-xs font-medium text-neutral-500">
                     {hotel.starRating}-Star {hotel.propertyType}
                   </span>
                 </div>
-                <h1 className="mt-1 text-2xl font-extrabold text-slate-900 sm:text-3xl">
+                <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-neutral-950 sm:text-3xl">
                   {hotel.name}
                 </h1>
-                <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-600">
-                  <MapPin className="h-4 w-4 shrink-0 text-blue-600" />
+                <p className="mt-1 flex items-center gap-1.5 text-sm text-neutral-500">
+                  <MapPin className="h-4 w-4 shrink-0 text-neutral-400" />
                   <span>{hotel.address}</span>
                 </p>
               </div>
 
-              <div className="flex items-center gap-3 rounded-xl bg-blue-50 px-4 py-2.5">
+              <div className="flex items-center gap-3 rounded-2xl bg-neutral-100 px-4 py-2.5">
                 <div className="text-right">
-                  <p className="text-sm font-extrabold text-slate-900">
+                  <p className="text-sm font-bold text-neutral-950">
                     {scoreLabel(hotel.guestScore)}
                   </p>
-                  <p className="text-xs text-slate-500">
-                    {hotel.reviewCount.toLocaleString()} verified reviews
+                  <p className="text-xs text-neutral-500">
+                    {hotel.reviewCount.toLocaleString()} reviews
                   </p>
                 </div>
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl rounded-bl-none bg-blue-600 text-base font-extrabold text-white">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-black text-base font-bold text-white">
                   {hotel.guestScore.toFixed(1)}
                 </div>
               </div>
             </div>
 
-            <p className="mt-4 text-sm leading-relaxed text-slate-700">
+            <p className="mt-4 text-sm leading-relaxed text-neutral-600">
               {hotel.description}
             </p>
 
-            <div className="mt-5 border-t border-slate-100 pt-4">
-              <h2 className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                Highlights &amp; Amenities
+            <div className="mt-5 border-t border-neutral-100 pt-4">
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-neutral-400">
+                Facilities
               </h2>
               <div className="mt-2.5 flex flex-wrap gap-2">
                 {hotel.amenities.map((amenity) => (
                   <span
                     key={amenity}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-neutral-100 px-3 py-1.5 text-xs font-medium text-neutral-800"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
                     {amenity}
@@ -429,25 +429,25 @@ function HotelDetailInner() {
                           )}
                         </div>
 
-                        <div className="flex shrink-0 flex-col items-end justify-between border-t border-slate-100 pt-3 md:w-56 md:border-l md:border-t-0 md:pl-4 md:pt-0">
+                        <div className="flex shrink-0 flex-col items-end justify-between border-t border-neutral-100 pt-3 md:w-56 md:border-l md:border-t-0 md:pl-4 md:pt-0">
                           {bookable ? (
                             <div className="text-right">
-                              <p className="text-[11px] text-slate-500">Per night</p>
+                              <p className="text-[11px] text-neutral-500">Per night</p>
                               {hasPriceDelta && room.dynamicPricing && (
-                                <p className="text-xs text-slate-400 line-through">
+                                <p className="text-xs text-neutral-400 line-through">
                                   {formatINR(room.dynamicPricing.baseNightlyMinor)}/night
                                 </p>
                               )}
-                              <p className="text-2xl font-extrabold tracking-tight text-rose-600">
+                              <p className="text-2xl font-bold tracking-tight tabular-nums text-neutral-950">
                                 {formatINR(room.nightlyPriceMinor)}
-                                <span className="text-xs font-semibold text-slate-500">
+                                <span className="text-xs font-medium text-neutral-500">
                                   {" "}
                                   /night
                                 </span>
                               </p>
-                              <p className="text-xs font-bold text-slate-800">
+                              <p className="text-xs font-semibold text-neutral-800">
                                 Total {formatINR(room.totalStayPriceMinor)}{" "}
-                                <span className="font-normal text-slate-500">
+                                <span className="font-normal text-neutral-500">
                                   ({hotel.totalNights}{" "}
                                   {hotel.totalNights === 1 ? "night" : "nights"},{" "}
                                   {rooms} {rooms === 1 ? "room" : "rooms"})
@@ -456,10 +456,10 @@ function HotelDetailInner() {
                             </div>
                           ) : (
                             <div className="text-right">
-                              <p className="text-sm font-bold text-slate-400">
+                              <p className="text-sm font-bold text-neutral-400">
                                 Unavailable
                               </p>
-                              <p className="text-[11px] text-slate-400">
+                              <p className="text-[11px] text-neutral-400">
                                 Base rate {formatINR(room.dynamicPricing?.baseNightlyMinor ?? room.nightlyPriceMinor)}/night
                               </p>
                             </div>
@@ -470,7 +470,7 @@ function HotelDetailInner() {
                               type="button"
                               disabled={reservingRoomId !== null}
                               onClick={() => handleReserveRoom(room)}
-                              className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-blue-700 disabled:opacity-60 transition"
+                              className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-black px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-neutral-800 disabled:opacity-60"
                             >
                               {isReserving ? (
                                 <>

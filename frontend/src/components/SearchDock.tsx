@@ -9,6 +9,7 @@ import { AiSearchBar } from "./AiSearchBar";
 interface SearchDockProps {
   cities: CitySummary[];
   initialMode?: "standard" | "ai";
+  layout?: "bar" | "stack";
   initialCity?: string;
   initialQuery?: string;
   initialCheckIn: string;
@@ -22,6 +23,7 @@ interface SearchDockProps {
 export function SearchDock({
   cities,
   initialMode = "standard",
+  layout = "bar",
   initialCity = "",
   initialQuery = "",
   initialCheckIn,
@@ -34,44 +36,44 @@ export function SearchDock({
   const [mode, setMode] = useState<"standard" | "ai">(initialMode);
 
   return (
-    <div className="overflow-visible rounded-2xl border border-slate-200/90 bg-white shadow-xl shadow-slate-900/10">
-      {/* Mode Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 pt-3 pb-2.5">
-        <div className="inline-flex rounded-xl bg-slate-100 p-1">
+    <div className="overflow-visible rounded-2xl border border-neutral-200 bg-white shadow-sm">
+      {/* Minimalist Mode Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 px-4 py-2.5">
+        <div className="inline-flex rounded-full bg-neutral-100 p-1">
           <button
             type="button"
             onClick={() => setMode("standard")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-semibold transition ${
               mode === "standard"
-                ? "bg-white text-slate-900 shadow-2xs"
-                : "text-slate-600 hover:text-slate-900"
+                ? "bg-black text-white shadow-2xs"
+                : "text-neutral-600 hover:text-neutral-950"
             }`}
           >
-            <Search className="h-3.5 w-3.5 text-blue-600" />
-            <span>Stays Search</span>
+            <Search className="h-3.5 w-3.5" />
+            <span>Stays</span>
           </button>
           <button
             type="button"
             onClick={() => setMode("ai")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-semibold transition ${
               mode === "ai"
-                ? "bg-linear-to-r from-blue-600 to-indigo-600 text-white shadow-2xs"
-                : "text-slate-600 hover:text-indigo-700"
+                ? "bg-black text-white shadow-2xs"
+                : "text-neutral-600 hover:text-neutral-950"
             }`}
           >
             <Sparkles className="h-3.5 w-3.5" />
-            <span>AI Trip Finder</span>
+            <span>AI Search</span>
           </button>
         </div>
 
-        <p className="hidden text-xs font-medium text-slate-500 sm:block">
+        <p className="hidden text-[11px] font-medium text-neutral-400 sm:block">
           {mode === "ai"
-            ? "Describe your trip naturally — destination, budget, stars & amenities"
-            : "Search by destination, dates, guests & rooms"}
+            ? "Natural language · City, budget, stars & facilities"
+            : "Pick destination, dates & rooms"}
         </p>
       </div>
 
-      {/* Active Search Body */}
+      {/* Active Search Form */}
       <div className={compact ? "p-3" : "p-4"}>
         {mode === "standard" ? (
           <SearchBar
@@ -85,12 +87,14 @@ export function SearchDock({
             initialRooms={initialRooms}
             compact
             embedded
+            layout={layout}
           />
         ) : (
           <AiSearchBar
             key={initialAiQuery || "idle"}
             initialQuery={initialAiQuery}
             embedded
+            layout={layout}
           />
         )}
       </div>

@@ -265,16 +265,16 @@ export default function CheckoutHoldPage() {
           <div className="mt-6 flex flex-wrap gap-3">
             <Link
               href="/bookings"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-blue-700"
+              className="inline-flex items-center gap-1.5 rounded-full bg-black px-5 py-2.5 text-xs font-semibold text-white hover:bg-neutral-800"
             >
               <span>View in My Bookings</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
             <Link
               href="/search"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-5 py-2.5 text-xs font-semibold text-neutral-800 hover:border-black"
             >
-              Search More Stays
+              Search more stays
             </Link>
           </div>
         </div>
@@ -286,23 +286,23 @@ export default function CheckoutHoldPage() {
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
       {/* Live Countdown Banner */}
       <div
-        className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-5 py-3.5 shadow-sm ${
+        className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-5 py-3.5 ${
           isExpired
             ? "border-rose-300 bg-rose-50 text-rose-900"
             : remainingSeconds < 120
               ? "border-amber-300 bg-amber-50 text-amber-950"
-              : "border-blue-200 bg-blue-50 text-blue-950"
+              : "border-neutral-200 bg-neutral-100 text-neutral-950"
         }`}
       >
-        <div className="flex items-center gap-2.5 text-sm font-bold">
+        <div className="flex items-center gap-2.5 text-sm font-semibold">
           <Clock className="h-5 w-5 shrink-0" />
           <span>
             {isExpired
               ? "Your 10-minute checkout hold has expired."
-              : "Room & price locked via Redis distributed hold! Complete booking before timer expires:"}
+              : "Room and rate locked for 10 minutes — complete reservation below:"}
           </span>
         </div>
-        <div className="rounded-xl bg-white px-4 py-1.5 font-mono text-lg font-extrabold tracking-wider shadow-xs">
+        <div className="rounded-xl bg-black px-4 py-1.5 font-mono text-lg font-bold tracking-wider text-white">
           {mm}:{ss}
         </div>
       </div>
@@ -311,16 +311,14 @@ export default function CheckoutHoldPage() {
         {/* Traveler & Payment Form */}
         <form
           onSubmit={submitConfirmation}
-          className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-7 space-y-5"
+          className="rounded-2xl border border-neutral-200 bg-white p-6 lg:col-span-7 space-y-5"
         >
           <div>
-            <h1 className="text-xl font-extrabold text-slate-900">
-              Complete Your Reservation
+            <h1 className="text-xl font-bold tracking-tight text-neutral-950">
+              Complete your reservation
             </h1>
-            <p className="mt-1 text-xs text-slate-500">
-              Hold ID: <code className="rounded bg-slate-100 px-1">{hold.holdId}</code> ·
-              Protected by PostgreSQL <code className="rounded bg-slate-100 px-1">SELECT FOR UPDATE</code>{" "}
-              and <code className="rounded bg-slate-100 px-1">Idempotency-Key</code>.
+            <p className="mt-1 text-xs text-neutral-500">
+              Hold <code className="rounded bg-neutral-100 px-1.5 py-0.5">{hold.holdId}</code>
             </p>
           </div>
 
@@ -333,35 +331,35 @@ export default function CheckoutHoldPage() {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Full Name (Primary Guest)
+              <label className="mb-1 block text-xs font-medium text-neutral-600">
+                Full name
               </label>
               <input
                 type="text"
                 required
                 value={guestName}
                 onChange={(e) => setGuestNameOverride(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-transparent bg-neutral-100 px-3.5 py-2.5 text-sm outline-none transition focus:border-black focus:bg-white"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Confirmation Email
+              <label className="mb-1 block text-xs font-medium text-neutral-600">
+                Confirmation email
               </label>
               <input
                 type="email"
                 required
                 value={guestEmail}
                 onChange={(e) => setGuestEmailOverride(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-transparent bg-neutral-100 px-3.5 py-2.5 text-sm outline-none transition focus:border-black focus:bg-white"
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-              Demo Payment Token
+            <label className="mb-1.5 block text-xs font-medium text-neutral-600">
+              Payment method
             </label>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               {[
@@ -373,10 +371,10 @@ export default function CheckoutHoldPage() {
                   key={opt.token}
                   type="button"
                   onClick={() => setPaymentToken(opt.token)}
-                  className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
+                  className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
                     paymentToken === opt.token
-                      ? "border-blue-600 bg-blue-50 text-blue-700"
-                      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                      ? "border-black bg-black text-white"
+                      : "border-neutral-200 bg-white text-neutral-700 hover:border-neutral-400"
                   }`}
                 >
                   <CreditCard className="h-4 w-4 shrink-0" />
@@ -389,21 +387,21 @@ export default function CheckoutHoldPage() {
           {isExpired ? (
             <Link
               href={`/hotels/${hold.hotelId}?checkIn=${hold.checkIn}&checkOut=${hold.checkOut}&guests=${hold.guests}&rooms=${hold.rooms}`}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-rose-600 py-3 text-sm font-bold text-white hover:bg-rose-700"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-rose-600 py-3 text-sm font-semibold text-white hover:bg-rose-700"
             >
-              Hold Expired — Return to Hotel &amp; Re-reserve
+              Hold expired — return to hotel
             </Link>
           ) : (
             <button
               type="submit"
               disabled={submitting}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-sm font-bold text-white shadow-sm hover:bg-blue-700 disabled:opacity-60 transition"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-black py-3 text-sm font-semibold text-white transition hover:bg-neutral-800 disabled:opacity-60"
             >
               <Lock className="h-4 w-4" />
               <span>
                 {submitting
-                  ? "Confirming Atomically..."
-                  : `Confirm & Pay ${formatINR(hold.pricing.totalStayPriceMinor)}`}
+                  ? "Confirming..."
+                  : `Confirm & pay ${formatINR(hold.pricing.totalStayPriceMinor)}`}
               </span>
             </button>
           )}
@@ -411,9 +409,9 @@ export default function CheckoutHoldPage() {
 
         {/* Locked Price Summary Sidebar */}
         <aside className="lg:col-span-5">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex gap-3 border-b border-slate-100 pb-4">
-              <div className="relative h-20 w-24 shrink-0 overflow-hidden rounded-xl">
+          <div className="rounded-2xl border border-neutral-200 bg-white p-5">
+            <div className="flex gap-3 border-b border-neutral-100 pb-4">
+              <div className="relative h-20 w-24 shrink-0 overflow-hidden rounded-xl bg-neutral-100">
                 <Image
                   src={hold.hotelImageUrl}
                   alt={hold.hotelName}
@@ -423,13 +421,13 @@ export default function CheckoutHoldPage() {
                 />
               </div>
               <div className="min-w-0">
-                <h2 className="truncate text-base font-extrabold text-slate-900">
+                <h2 className="truncate text-base font-bold text-neutral-950">
                   {hold.hotelName}
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-neutral-500">
                   {hold.hotelNeighborhood}, {hold.hotelCity}
                 </p>
-                <p className="mt-1 text-xs font-bold text-blue-700">{hold.roomName}</p>
+                <p className="mt-1 text-xs font-semibold text-neutral-800">{hold.roomName}</p>
               </div>
             </div>
 

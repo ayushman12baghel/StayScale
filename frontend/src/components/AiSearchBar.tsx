@@ -7,14 +7,15 @@ import { Sparkles, Loader2, ArrowRight } from "lucide-react";
 const SAMPLE_AI_PROMPTS = [
   "Goa stay for 2 people max 4000",
   "5-star Goa beachfront resort with pool under ₹12000",
-  "Jaipur heritage palace with spa rating 9+ cheapest",
-  "Udaipur lake view stay with breakfast for 2",
+  "Udaipur 3-star hotel with breakfast under 5000",
+  "Jaipur heritage spa rating 9+ cheapest",
 ];
 
 interface AiSearchBarProps {
   initialQuery?: string;
   compact?: boolean;
   embedded?: boolean;
+  layout?: "bar" | "stack";
   onSubmitQuery?: (naturalQuery: string) => void;
 }
 
@@ -22,6 +23,7 @@ export function AiSearchBar({
   initialQuery = "",
   compact = false,
   embedded = false,
+  layout = "bar",
   onSubmitQuery,
 }: AiSearchBarProps) {
   const router = useRouter();
@@ -51,33 +53,40 @@ export function AiSearchBar({
     dispatchAiSearch(aiQuery);
   };
 
+  const isStack = layout === "stack";
+
   return (
     <div
       className={
         embedded
           ? ""
-          : `rounded-2xl border border-slate-200 bg-white shadow-sm ${
+          : `rounded-2xl border border-neutral-200 bg-white shadow-sm ${
               compact ? "p-3.5" : "p-4"
             }`
       }
     >
-      <form onSubmit={handleSubmit} className="flex flex-col gap-2 sm:flex-row">
+      <form
+        onSubmit={handleSubmit}
+        className={isStack ? "space-y-2.5" : "flex flex-col gap-2 sm:flex-row"}
+      >
         <div className="relative flex-1">
-          <Sparkles className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-indigo-600" />
+          <Sparkles className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-700" />
           <input
             type="text"
             value={aiQuery}
             onChange={(e) => setAiQuery(e.target.value)}
             maxLength={300}
             aria-label="Describe your ideal hotel stay in plain English"
-            placeholder='Try: "Beachfront 5-star Goa resort with pool under ₹12,000 for 3 guests"'
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pr-3 pl-10 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-blue-500 focus:bg-white"
+            placeholder='Try "Goa 5-star beachfront resort with pool under ₹12,000"'
+            className="w-full rounded-xl border border-transparent bg-neutral-100 py-2.5 pr-3 pl-10 text-sm text-neutral-950 placeholder:text-neutral-400 outline-none transition focus:border-black focus:bg-white"
           />
         </div>
         <button
           type="submit"
           disabled={!aiQuery.trim() || submitting}
-          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-linear-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:from-blue-700 hover:to-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+          className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-black px-5 font-semibold text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-40 ${
+            isStack ? "w-full py-3 text-sm" : "py-2.5 text-sm"
+          }`}
         >
           {submitting ? (
             <>
@@ -86,25 +95,27 @@ export function AiSearchBar({
             </>
           ) : (
             <>
-              <span>Find Stays</span>
+              <span>Find stays</span>
               <ArrowRight className="h-4 w-4" />
             </>
           )}
         </button>
       </form>
 
-      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-        <span className="text-[11px] font-semibold text-slate-400">Popular:</span>
-        {SAMPLE_AI_PROMPTS.map((sample) => (
-          <button
-            key={sample}
-            type="button"
-            onClick={() => dispatchAiSearch(sample)}
-            className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
-          >
-            {sample}
-          </button>
-        ))}
+      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        <span className="text-[11px] font-medium text-neutral-400">Try:</span>
+        {(isStack ? SAMPLE_AI_PROMPTS.slice(0, 3) : SAMPLE_AI_PROMPTS).map(
+          (sample) => (
+            <button
+              key={sample}
+              type="button"
+              onClick={() => dispatchAiSearch(sample)}
+              className="rounded-full bg-neutral-100 px-3 py-1 text-[11px] font-medium text-neutral-700 transition hover:bg-neutral-200 hover:text-black"
+            >
+              {sample}
+            </button>
+          )
+        )}
       </div>
     </div>
   );

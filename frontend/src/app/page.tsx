@@ -5,7 +5,7 @@ import {
   Star,
   Sparkles,
   ShieldCheck,
-  Database,
+  Clock,
   ArrowRight,
   Terminal,
 } from "lucide-react";
@@ -45,64 +45,88 @@ export default async function HomePage() {
   }
 
   return (
-    <div>
-      {/* Hero Banner */}
-      <section className="relative overflow-hidden bg-slate-900">
-        <Image
-          src="/images/hotels/goa-resort.jpg"
-          alt="Luxury coastal resort"
-          fill
-          priority
-          sizes="100vw"
-          className="object-cover opacity-35"
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-slate-950/75 via-blue-950/70 to-slate-900/90" />
-
-        <div className="relative mx-auto max-w-7xl px-4 pb-14 pt-12 sm:px-6 sm:pb-16 sm:pt-16">
-          <div className="max-w-3xl">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-sky-200 ring-1 ring-white/20 backdrop-blur">
-              <Sparkles className="h-3.5 w-3.5" />
-              Handpicked Stays Across India &amp; Southeast Asia
+    <div className="bg-white">
+      {/* Minimalist Split Hero */}
+      <section className="border-b border-neutral-100 bg-white">
+        <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 px-4 py-10 sm:px-6 lg:grid-cols-12 lg:py-14">
+          <div className="lg:col-span-6">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-neutral-100 px-3 py-1 text-xs font-medium text-neutral-700">
+              <Sparkles className="h-3.5 w-3.5 text-neutral-900" />
+              <span>AI-powered hotel search · Asia &amp; India</span>
             </span>
-            <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-white sm:text-5xl">
-              Search, compare &amp; book curated stays across Asia.
+
+            <h1 className="mt-4 text-4xl font-bold tracking-tight text-neutral-950 sm:text-5xl sm:leading-[1.08]">
+              Go anywhere.
+              <br />
+              Stay better.
             </h1>
-            <p className="mt-3 text-base text-slate-200 sm:text-lg">
-              Discover coastal villas, heritage palaces, and city retreats with real-time
-              availability, free cancellation options, and AI trip search.
+
+            <p className="mt-3 max-w-lg text-base text-neutral-500">
+              Compare curated hotels with real-time availability or simply describe your
+              trip in plain words.
             </p>
-          </div>
 
-          <div className="mt-8">
-            <SearchDock
-              cities={cities}
-              initialCheckIn={defaults.checkIn}
-              initialCheckOut={defaults.checkOut}
-            />
-          </div>
-
-          {/* Quick city pills */}
-          {cities.length > 0 && (
-            <div className="mt-5 flex flex-wrap items-center gap-2 text-xs text-slate-200">
-              <span className="font-semibold text-slate-300">Popular now:</span>
-              {cities.slice(0, 6).map((c) => (
-                <Link
-                  key={c.city}
-                  href={`/search?city=${encodeURIComponent(c.city)}&checkIn=${defaults.checkIn}&checkOut=${defaults.checkOut}&guests=2&rooms=1`}
-                  className="rounded-full bg-white/10 px-3 py-1 font-medium text-white ring-1 ring-white/15 hover:bg-white/20 transition"
-                >
-                  {c.city} · {c.hotelCount} stays
-                </Link>
-              ))}
+            <div className="mt-7">
+              <SearchDock
+                cities={cities}
+                layout="stack"
+                initialCheckIn={defaults.checkIn}
+                initialCheckOut={defaults.checkOut}
+              />
             </div>
-          )}
+
+            {cities.length > 0 && (
+              <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+                <span className="font-medium text-neutral-400">Popular:</span>
+                {cities.slice(0, 5).map((c) => (
+                  <Link
+                    key={c.city}
+                    href={`/search?city=${encodeURIComponent(c.city)}&checkIn=${defaults.checkIn}&checkOut=${defaults.checkOut}&guests=2&rooms=1`}
+                    className="rounded-full bg-neutral-100 px-3 py-1 font-medium text-neutral-700 transition hover:bg-neutral-200 hover:text-black"
+                  >
+                    {c.city}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="lg:col-span-6">
+            <div className="relative aspect-[4/3] w-full overflow-hidden rounded-3xl bg-neutral-100">
+              <Image
+                src="/images/hotels/udaipur-lake.jpg"
+                alt="Curated lakeside heritage stay"
+                fill
+                priority
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                className="object-cover"
+              />
+              <div className="absolute inset-0 bg-linear-to-t from-black/35 via-transparent to-transparent" />
+              <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between rounded-2xl bg-white/95 px-4 py-3 backdrop-blur">
+                <div>
+                  <p className="text-xs font-semibold text-neutral-950">
+                    100 curated properties across 8 cities
+                  </p>
+                  <p className="text-[11px] text-neutral-500">
+                    Instant 10-minute checkout rate lock · Free cancellation options
+                  </p>
+                </div>
+                <Link
+                  href={`/search?checkIn=${defaults.checkIn}&checkOut=${defaults.checkOut}`}
+                  className="shrink-0 rounded-full bg-black px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-neutral-800"
+                >
+                  Explore
+                </Link>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
       {/* Backend offline setup helper */}
       {backendOffline && (
         <section className="mx-auto mt-8 max-w-7xl px-4 sm:px-6">
-          <div className="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-950 shadow-sm">
+          <div className="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-950">
             <div className="flex items-start gap-3">
               <Terminal className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
               <div className="space-y-2 text-sm">
@@ -110,11 +134,10 @@ export default async function HomePage() {
                   Backend API is not running yet on localhost:8080
                 </h2>
                 <p className="text-amber-900">
-                  To populate the 100 seeded hotels and live 90-day availability,
-                  start PostgreSQL and the Spring Boot Core Service:
+                  Start PostgreSQL and the Spring Boot Core Service to populate stays:
                 </p>
-                <pre className="overflow-x-auto rounded-xl bg-slate-900 p-3 text-xs text-slate-100">
-                  {`# 1. Start Docker Desktop, then start Postgres ONLY (no Redis/Kafka yet)\ndocker compose up -d postgres\n\n# 2. Boot backend/core-service (seeds 100 hotels + 90 days inventory)\ncd backend\\core-service\n.\\mvnw.cmd spring-boot:run`}
+                <pre className="overflow-x-auto rounded-xl bg-neutral-950 p-3 text-xs text-neutral-100">
+                  {`docker compose up -d\ncd backend\\core-service\n.\\mvnw.cmd spring-boot:run`}
                 </pre>
               </div>
             </div>
@@ -126,19 +149,18 @@ export default async function HomePage() {
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
         <div className="flex items-end justify-between">
           <div>
-            <h2 className="text-2xl font-extrabold text-slate-900">
-              Explore Top Destinations
+            <h2 className="text-2xl font-bold tracking-tight text-neutral-950">
+              Top destinations
             </h2>
-            <p className="mt-1 text-sm text-slate-600">
-              Real coordinate clusters, local neighborhoods, and multi-night room
-              inventories.
+            <p className="mt-1 text-sm text-neutral-500">
+              Handpicked coastal retreats, royal palaces, and business hubs.
             </p>
           </div>
           <Link
             href={`/search?checkIn=${defaults.checkIn}&checkOut=${defaults.checkOut}`}
-            className="hidden sm:inline-flex items-center gap-1 text-sm font-bold text-blue-600 hover:text-blue-700"
+            className="hidden sm:inline-flex items-center gap-1 text-sm font-semibold text-neutral-950 hover:underline"
           >
-            <span>View all 100 stays</span>
+            <span>View all</span>
             <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
@@ -148,35 +170,30 @@ export default async function HomePage() {
             <Link
               key={dest.city}
               href={`/search?city=${encodeURIComponent(dest.city)}&checkIn=${defaults.checkIn}&checkOut=${defaults.checkOut}&guests=2&rooms=1`}
-              className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg"
+              className="group rounded-2xl transition"
             >
-              <div className="relative h-44 w-full overflow-hidden bg-slate-100">
+              <div className="relative h-44 w-full overflow-hidden rounded-2xl bg-neutral-100">
                 <Image
                   src={dest.sampleImageUrl}
                   alt={dest.city}
                   fill
                   sizes="(max-width: 640px) 100vw, 25vw"
-                  className="object-cover transition duration-300 group-hover:scale-105"
+                  className="object-cover transition duration-500 group-hover:scale-105"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-transparent to-transparent" />
-                <div className="absolute bottom-3 left-3 right-3 text-white">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-lg font-extrabold">{dest.city}</h3>
-                    <span className="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-semibold backdrop-blur">
-                      {dest.hotelCount} hotels
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-200">{dest.country}</p>
-                </div>
               </div>
-              <div className="p-4">
-                <p className="line-clamp-2 text-xs text-slate-600">
-                  {dest.tagline}
-                </p>
-                {dest.minNightlyPriceMinor > 0 && (
-                  <p className="mt-2 text-xs font-bold text-blue-600">
-                    From {formatINR(dest.minNightlyPriceMinor)} / night
+              <div className="mt-2.5 flex items-baseline justify-between">
+                <div>
+                  <h3 className="text-base font-semibold text-neutral-950 group-hover:underline">
+                    {dest.city}
+                  </h3>
+                  <p className="text-xs text-neutral-500">
+                    {dest.hotelCount} stays · {dest.country}
                   </p>
+                </div>
+                {dest.minNightlyPriceMinor > 0 && (
+                  <span className="text-xs font-semibold tabular-nums text-neutral-900">
+                    From {formatINR(dest.minNightlyPriceMinor)}
+                  </span>
                 )}
               </div>
             </Link>
@@ -186,14 +203,13 @@ export default async function HomePage() {
 
       {/* Featured High-Rated Stays */}
       {featuredHotels.length > 0 && (
-        <section className="border-t border-slate-200 bg-white py-12">
+        <section className="border-t border-neutral-100 bg-neutral-50 py-12">
           <div className="mx-auto max-w-7xl px-4 sm:px-6">
-            <h2 className="text-2xl font-extrabold text-slate-900">
-              Top-Reviewed Stays Available This Week
+            <h2 className="text-2xl font-bold tracking-tight text-neutral-950">
+              Highest-rated this week
             </h2>
-            <p className="mt-1 text-sm text-slate-600">
-              Verified available across every night ({defaults.checkIn} to{" "}
-              {defaults.checkOut}).
+            <p className="mt-1 text-sm text-neutral-500">
+              Live nightly rates for {defaults.checkIn} to {defaults.checkOut}
             </p>
 
             <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -201,45 +217,45 @@ export default async function HomePage() {
                 <Link
                   key={hotel.id}
                   href={`/hotels/${hotel.id}?checkIn=${defaults.checkIn}&checkOut=${defaults.checkOut}&guests=2&rooms=1`}
-                  className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:border-blue-300 hover:shadow-md"
+                  className="group overflow-hidden rounded-2xl border border-neutral-200 bg-white transition hover:border-neutral-400"
                 >
-                  <div className="relative h-48 overflow-hidden bg-slate-100">
+                  <div className="relative h-48 overflow-hidden bg-neutral-100">
                     <Image
                       src={hotel.imageUrl}
                       alt={hotel.name}
                       fill
                       sizes="(max-width: 640px) 100vw, 33vw"
-                      className="object-cover transition duration-300 group-hover:scale-105"
+                      className="object-cover transition duration-500 group-hover:scale-105"
                     />
-                    <span className="absolute right-3 top-3 rounded-lg bg-blue-600 px-2 py-1 text-xs font-extrabold text-white shadow">
+                    <span className="absolute top-3 right-3 rounded-lg bg-black/90 px-2 py-1 text-xs font-bold text-white">
                       {hotel.guestScore.toFixed(1)}
                     </span>
                   </div>
                   <div className="p-4">
-                    <div className="flex items-center gap-1 text-amber-400">
+                    <div className="flex items-center gap-1 text-neutral-900">
                       {Array.from({ length: hotel.starRating }).map((_, idx) => (
                         <Star key={idx} className="h-3 w-3 fill-current" />
                       ))}
-                      <span className="ml-1 text-[11px] font-medium text-slate-500">
+                      <span className="ml-1 text-[11px] font-medium text-neutral-500">
                         {hotel.propertyType}
                       </span>
                     </div>
-                    <h3 className="mt-1 truncate text-base font-bold text-slate-900 group-hover:text-blue-600">
+                    <h3 className="mt-1 truncate text-base font-semibold text-neutral-950 group-hover:underline">
                       {hotel.name}
                     </h3>
-                    <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
-                      <MapPin className="h-3.5 w-3.5 text-blue-600" />
+                    <p className="mt-1 flex items-center gap-1 text-xs text-neutral-500">
+                      <MapPin className="h-3.5 w-3.5 text-neutral-400" />
                       <span>
                         {hotel.neighborhood}, {hotel.city}
                       </span>
                     </p>
-                    <div className="mt-3 flex items-baseline justify-between border-t border-slate-100 pt-3">
-                      <span className="text-xs text-slate-500">
-                        {hotel.minAvailableRooms} rooms left
+                    <div className="mt-3 flex items-baseline justify-between border-t border-neutral-100 pt-3">
+                      <span className="text-xs text-neutral-500">
+                        {hotel.minAvailableRooms} available
                       </span>
-                      <span className="text-lg font-extrabold text-rose-600">
+                      <span className="text-lg font-bold tabular-nums text-neutral-950">
                         {formatINR(hotel.startingNightlyPriceMinor)}
-                        <span className="text-xs font-normal text-slate-500">
+                        <span className="text-xs font-normal text-neutral-500">
                           /night
                         </span>
                       </span>
@@ -252,37 +268,37 @@ export default async function HomePage() {
         </section>
       )}
 
-      {/* Traveler Guarantees Strip */}
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
-            <Database className="h-5 w-5 text-blue-600" />
-            <h3 className="mt-2 text-sm font-bold text-slate-900">
-              Verified Night-by-Night Availability
+      {/* Minimalist Value Props */}
+      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+          <div className="rounded-2xl bg-neutral-50 p-6">
+            <Sparkles className="h-5 w-5 text-neutral-950" />
+            <h3 className="mt-3 text-sm font-semibold text-neutral-950">
+              AI trip search
             </h3>
-            <p className="mt-1 text-xs text-slate-600">
-              Every search checks real room inventory across all nights of your stay so
-              shown rooms are genuinely bookable.
+            <p className="mt-1 text-xs leading-relaxed text-neutral-500">
+              Write what you want naturally — budget, stars, dates, and facilities — and
+              refine filters with one tap.
             </p>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
-            <ShieldCheck className="h-5 w-5 text-emerald-600" />
-            <h3 className="mt-2 text-sm font-bold text-slate-900">
-              10-Minute Checkout Rate Lock
+          <div className="rounded-2xl bg-neutral-50 p-6">
+            <Clock className="h-5 w-5 text-neutral-950" />
+            <h3 className="mt-3 text-sm font-semibold text-neutral-950">
+              10-minute checkout lock
             </h3>
-            <p className="mt-1 text-xs text-slate-600">
-              Reserve your selected room temporarily during checkout with transparent
-              nightly breakdowns and instant confirmation receipts.
+            <p className="mt-1 text-xs leading-relaxed text-neutral-500">
+              Hold your room inventory cleanly while checking out with transparent
+              nightly rates and instant cancellation.
             </p>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
-            <Sparkles className="h-5 w-5 text-indigo-600" />
-            <h3 className="mt-2 text-sm font-bold text-slate-900">
-              AI Trip Finder &amp; Instant Filtering
+          <div className="rounded-2xl bg-neutral-50 p-6">
+            <ShieldCheck className="h-5 w-5 text-neutral-950" />
+            <h3 className="mt-3 text-sm font-semibold text-neutral-950">
+              Verified live availability
             </h3>
-            <p className="mt-1 text-xs text-slate-600">
-              Search in everyday English by budget, stars, destination, and facilities,
-              then refine live with one-click filter chips.
+            <p className="mt-1 text-xs leading-relaxed text-neutral-500">
+              Every search verifies open rooms across every night in your range so
+              listed stays are ready to book.
             </p>
           </div>
         </div>

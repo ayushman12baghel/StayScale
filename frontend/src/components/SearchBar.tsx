@@ -16,6 +16,7 @@ interface SearchBarProps {
   initialRooms?: number;
   compact?: boolean;
   embedded?: boolean;
+  layout?: "bar" | "stack";
 }
 
 export function SearchBar({
@@ -28,6 +29,7 @@ export function SearchBar({
   initialRooms = 1,
   compact = false,
   embedded = false,
+  layout = "bar",
 }: SearchBarProps) {
   const router = useRouter();
   const defaults = getDefaultDates();
@@ -40,7 +42,6 @@ export function SearchBar({
   const [rooms, setRooms] = useState(initialRooms);
   const [guestOpen, setGuestOpen] = useState(false);
 
-  // Compute stay nights dynamically for the pill above the Check-out date picker.
   const nights = (() => {
     const d1 = new Date(checkIn);
     const d2 = new Date(checkOut);
@@ -48,7 +49,6 @@ export function SearchBar({
     return Number.isFinite(diff) && diff > 0 ? diff : 0;
   })();
 
-  // Encode all search choices into URL query params so /search links are shareable and bookmarkable.
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setGuestOpen(false);
@@ -62,31 +62,39 @@ export function SearchBar({
     router.push(`/search?${qs.toString()}`);
   };
 
+  const isStack = layout === "stack";
+
   return (
     <form
       onSubmit={handleSubmit}
       className={
         embedded
           ? ""
-          : `rounded-2xl bg-white shadow-xl ring-1 ring-slate-200 ${
+          : `rounded-2xl border border-neutral-200 bg-white shadow-sm ${
               compact ? "p-3" : "p-4 sm:p-5"
             }`
       }
     >
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end">
+      <div
+        className={
+          isStack
+            ? "grid grid-cols-1 gap-2.5 sm:grid-cols-2"
+            : "grid grid-cols-1 gap-2.5 md:grid-cols-12 md:items-end"
+        }
+      >
         {/* Destination */}
-        <div className="md:col-span-3">
-          <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <div className={isStack ? "" : "md:col-span-3"}>
+          <label className="mb-1 block text-[11px] font-medium text-neutral-500">
             Destination
           </label>
           <div className="relative flex items-center">
-            <MapPin className="pointer-events-none absolute left-3 h-4 w-4 text-blue-600" />
+            <MapPin className="pointer-events-none absolute left-3 h-4 w-4 text-neutral-500" />
             <select
               value={city}
               onChange={(e) => setCity(e.target.value)}
-              className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-8 text-sm font-medium text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
+              className="w-full appearance-none rounded-xl border border-transparent bg-neutral-100 py-2.5 pr-8 pl-9 text-sm font-medium text-neutral-950 outline-none transition focus:border-black focus:bg-white"
             >
-              <option value="">All Destinations (100 Stays)</option>
+              <option value="">All destinations (100)</option>
               {cities.map((c) => (
                 <option key={c.city} value={c.city}>
                   {c.city}, {c.country} ({c.hotelCount})
@@ -97,81 +105,80 @@ export function SearchBar({
         </div>
 
         {/* Property / Area keyword */}
-        <div className="md:col-span-2">
-          <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Area / Hotel
+        <div className={isStack ? "" : "md:col-span-2"}>
+          <label className="mb-1 block text-[11px] font-medium text-neutral-500">
+            Area or hotel
           </label>
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="e.g. Calangute, Lake"
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none"
+            placeholder="Calangute, Lake..."
+            className="w-full rounded-xl border border-transparent bg-neutral-100 px-3 py-2.5 text-sm text-neutral-950 placeholder:text-neutral-400 outline-none transition focus:border-black focus:bg-white"
           />
         </div>
 
         {/* Check-in */}
-        <div className="md:col-span-2">
-          <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <div className={isStack ? "" : "md:col-span-2"}>
+          <label className="mb-1 block text-[11px] font-medium text-neutral-500">
             Check-in
           </label>
           <div className="relative flex items-center">
-            <Calendar className="pointer-events-none absolute left-3 h-4 w-4 text-slate-400" />
+            <Calendar className="pointer-events-none absolute left-3 h-4 w-4 text-neutral-500" />
             <input
               type="date"
               value={checkIn}
               onChange={(e) => {
                 const nextIn = e.target.value;
                 setCheckIn(nextIn);
-                // Auto-bump check-out by +1 day so users can't accidentally pick checkOut <= checkIn.
                 if (nextIn >= checkOut) {
                   const d = new Date(nextIn);
                   d.setDate(d.getDate() + 1);
                   setCheckOut(d.toISOString().slice(0, 10));
                 }
               }}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-2 text-sm font-medium text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-transparent bg-neutral-100 py-2.5 pr-2 pl-9 text-sm font-medium text-neutral-950 outline-none transition focus:border-black focus:bg-white"
               required
             />
           </div>
         </div>
 
         {/* Check-out */}
-        <div className="md:col-span-2">
+        <div className={isStack ? "" : "md:col-span-2"}>
           <div className="mb-1 flex items-center justify-between">
-            <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <label className="text-[11px] font-medium text-neutral-500">
               Check-out
             </label>
             {nights > 0 && (
-              <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-blue-700">
-                {nights} {nights === 1 ? "night" : "nights"}
+              <span className="text-[11px] font-semibold text-neutral-700">
+                {nights}n
               </span>
             )}
           </div>
           <div className="relative flex items-center">
-            <Calendar className="pointer-events-none absolute left-3 h-4 w-4 text-slate-400" />
+            <Calendar className="pointer-events-none absolute left-3 h-4 w-4 text-neutral-500" />
             <input
               type="date"
               value={checkOut}
               min={checkIn}
               onChange={(e) => setCheckOut(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-2 text-sm font-medium text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-transparent bg-neutral-100 py-2.5 pr-2 pl-9 text-sm font-medium text-neutral-950 outline-none transition focus:border-black focus:bg-white"
               required
             />
           </div>
         </div>
 
         {/* Guests & Rooms */}
-        <div className="relative md:col-span-2">
-          <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Guests &amp; Rooms
+        <div className={`relative ${isStack ? "sm:col-span-2" : "md:col-span-2"}`}>
+          <label className="mb-1 block text-[11px] font-medium text-neutral-500">
+            Guests &amp; rooms
           </label>
           <button
             type="button"
             onClick={() => setGuestOpen((o) => !o)}
-            className="flex w-full items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-left text-sm font-medium text-slate-900 hover:bg-white"
+            className="flex w-full items-center gap-2 rounded-xl border border-transparent bg-neutral-100 px-3 py-2.5 text-left text-sm font-medium text-neutral-950 transition hover:bg-neutral-200/70"
           >
-            <Users className="h-4 w-4 shrink-0 text-slate-500" />
+            <Users className="h-4 w-4 shrink-0 text-neutral-500" />
             <span className="truncate">
               {guests} {guests === 1 ? "guest" : "guests"}, {rooms}{" "}
               {rooms === 1 ? "room" : "rooms"}
@@ -179,49 +186,49 @@ export function SearchBar({
           </button>
 
           {guestOpen && (
-            <div className="absolute right-0 z-50 mt-2 w-64 rounded-2xl border border-slate-200 bg-white p-4 shadow-xl">
+            <div className="absolute right-0 z-50 mt-2 w-64 rounded-2xl border border-neutral-200 bg-white p-4 shadow-xl">
               <div className="flex items-center justify-between py-2">
                 <div>
-                  <p className="text-sm font-semibold text-slate-900">Guests</p>
-                  <p className="text-xs text-slate-500">Max 16 travelers</p>
+                  <p className="text-sm font-semibold text-neutral-950">Guests</p>
+                  <p className="text-xs text-neutral-500">Max 16 guests</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setGuests((g) => Math.max(1, g - 1))}
-                    className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-300 text-slate-700 hover:bg-slate-100"
+                    className="flex h-7 w-7 items-center justify-center rounded-full border border-neutral-300 text-neutral-800 hover:bg-neutral-100"
                   >
                     <Minus className="h-3.5 w-3.5" />
                   </button>
-                  <span className="w-5 text-center text-sm font-bold">{guests}</span>
+                  <span className="w-5 text-center text-sm font-semibold">{guests}</span>
                   <button
                     type="button"
                     onClick={() => setGuests((g) => Math.min(16, g + 1))}
-                    className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-300 text-slate-700 hover:bg-slate-100"
+                    className="flex h-7 w-7 items-center justify-center rounded-full border border-neutral-300 text-neutral-800 hover:bg-neutral-100"
                   >
                     <Plus className="h-3.5 w-3.5" />
                   </button>
                 </div>
               </div>
 
-              <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-3">
+              <div className="mt-2 flex items-center justify-between border-t border-neutral-100 pt-3">
                 <div>
-                  <p className="text-sm font-semibold text-slate-900">Rooms</p>
-                  <p className="text-xs text-slate-500">Min availability checked</p>
+                  <p className="text-sm font-semibold text-neutral-950">Rooms</p>
+                  <p className="text-xs text-neutral-500">Up to 8 rooms</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setRooms((r) => Math.max(1, r - 1))}
-                    className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-300 text-slate-700 hover:bg-slate-100"
+                    className="flex h-7 w-7 items-center justify-center rounded-full border border-neutral-300 text-neutral-800 hover:bg-neutral-100"
                   >
                     <Minus className="h-3.5 w-3.5" />
                   </button>
-                  <span className="w-5 text-center text-sm font-bold">{rooms}</span>
+                  <span className="w-5 text-center text-sm font-semibold">{rooms}</span>
                   <button
                     type="button"
                     onClick={() => setRooms((r) => Math.min(8, r + 1))}
-                    className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-300 text-slate-700 hover:bg-slate-100"
+                    className="flex h-7 w-7 items-center justify-center rounded-full border border-neutral-300 text-neutral-800 hover:bg-neutral-100"
                   >
                     <Plus className="h-3.5 w-3.5" />
                   </button>
@@ -231,7 +238,7 @@ export function SearchBar({
               <button
                 type="button"
                 onClick={() => setGuestOpen(false)}
-                className="mt-3 w-full rounded-lg bg-slate-900 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                className="mt-3 w-full rounded-xl bg-black py-2 text-xs font-semibold text-white hover:bg-neutral-800"
               >
                 Done
               </button>
@@ -240,13 +247,16 @@ export function SearchBar({
         </div>
 
         {/* Submit */}
-        <div className="md:col-span-1">
+        <div className={isStack ? "sm:col-span-2 pt-1" : "md:col-span-1"}>
           <button
             type="submit"
-            className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-blue-700 active:scale-[0.99] transition"
+            aria-label="Search stays"
+            className={`flex w-full items-center justify-center gap-2 rounded-xl bg-black font-semibold text-white transition hover:bg-neutral-800 active:scale-[0.99] ${
+              isStack ? "py-3 text-sm" : "px-4 py-2.5 text-sm"
+            }`}
           >
             <Search className="h-4 w-4" />
-            <span className="md:hidden">Search Stays</span>
+            <span className={isStack ? "" : "md:hidden"}>See prices</span>
           </button>
         </div>
       </div>

@@ -59,23 +59,23 @@ export function AuthFormCard({ reason, onSuccess, compact = false }: AuthFormCar
   return (
     <div className={compact ? "space-y-4" : "space-y-5"}>
       {reason && (
-        <div className="rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs font-medium text-blue-900">
+        <div className="rounded-xl border border-neutral-200 bg-neutral-100 px-3.5 py-2.5 text-xs font-medium text-neutral-800">
           {reason}
         </div>
       )}
 
       {/* Mode Switcher */}
-      <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-xs font-bold">
+      <div className="grid grid-cols-2 rounded-full bg-neutral-100 p-1 text-xs font-semibold">
         <button
           type="button"
           onClick={() => {
             setMode("login");
             setError(null);
           }}
-          className={`flex items-center justify-center gap-1.5 rounded-lg py-2 transition ${
+          className={`flex items-center justify-center gap-1.5 rounded-full py-2 transition ${
             mode === "login"
-              ? "bg-white text-slate-900 shadow-xs"
-              : "text-slate-600 hover:text-slate-900"
+              ? "bg-black text-white shadow-2xs"
+              : "text-neutral-600 hover:text-neutral-950"
           }`}
         >
           <LogIn className="h-3.5 w-3.5" />
@@ -87,10 +87,10 @@ export function AuthFormCard({ reason, onSuccess, compact = false }: AuthFormCar
             setMode("register");
             setError(null);
           }}
-          className={`flex items-center justify-center gap-1.5 rounded-lg py-2 transition ${
+          className={`flex items-center justify-center gap-1.5 rounded-full py-2 transition ${
             mode === "register"
-              ? "bg-white text-slate-900 shadow-xs"
-              : "text-slate-600 hover:text-slate-900"
+              ? "bg-black text-white shadow-2xs"
+              : "text-neutral-600 hover:text-neutral-950"
           }`}
         >
           <UserPlus className="h-3.5 w-3.5" />
@@ -108,7 +108,7 @@ export function AuthFormCard({ reason, onSuccess, compact = false }: AuthFormCar
       <form onSubmit={handleSubmit} className="space-y-3">
         {mode === "register" && (
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
+            <label className="mb-1 block text-xs font-medium text-neutral-600">
               Full Name
             </label>
             <input
@@ -118,13 +118,13 @@ export function AuthFormCard({ reason, onSuccess, compact = false }: AuthFormCar
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               placeholder="e.g. Rohan Sharma"
-              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              className="w-full rounded-xl border border-transparent bg-neutral-100 px-3.5 py-2.5 text-sm outline-none transition focus:border-black focus:bg-white"
             />
           </div>
         )}
 
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">
+          <label className="mb-1 block text-xs font-medium text-neutral-600">
             Email Address
           </label>
           <input
@@ -133,12 +133,12 @@ export function AuthFormCard({ reason, onSuccess, compact = false }: AuthFormCar
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
-            className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+            className="w-full rounded-xl border border-transparent bg-neutral-100 px-3.5 py-2.5 text-sm outline-none transition focus:border-black focus:bg-white"
           />
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">
+          <label className="mb-1 block text-xs font-medium text-neutral-600">
             Password
           </label>
           <input
@@ -148,25 +148,25 @@ export function AuthFormCard({ reason, onSuccess, compact = false }: AuthFormCar
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="At least 6 characters"
-            className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+            className="w-full rounded-xl border border-transparent bg-neutral-100 px-3.5 py-2.5 text-sm outline-none transition focus:border-black focus:bg-white"
           />
         </div>
 
         <button
           type="submit"
           disabled={submitting || demoLoadingId !== null}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-60"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-black px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-neutral-800 disabled:opacity-60"
         >
           {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-          <span>{mode === "login" ? "Sign In with Email" : "Create StayScale Account"}</span>
+          <span>{mode === "login" ? "Sign in" : "Create account"}</span>
         </button>
       </form>
 
       {demoAccounts.length > 0 && (
-        <div className="border-t border-slate-100 pt-4">
-          <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-500">
-            <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-            <span>1-Click Demo Travelers (Test A/B &amp; Multi-User Holds)</span>
+        <div className="border-t border-neutral-100 pt-4">
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-neutral-500">
+            <Sparkles className="h-3.5 w-3.5 text-neutral-700" />
+            <span>Demo travelers</span>
           </div>
           <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
             {demoAccounts.map((demo) => {
@@ -178,26 +178,26 @@ export function AuthFormCard({ reason, onSuccess, compact = false }: AuthFormCar
                   type="button"
                   disabled={submitting || demoLoadingId !== null}
                   onClick={() => handleDemoLogin(demo)}
-                  className="flex flex-col items-start rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-left transition hover:border-blue-400 hover:bg-blue-50/60 disabled:opacity-60"
+                  className="flex flex-col items-start rounded-xl border border-neutral-200 bg-neutral-50 p-3 text-left transition hover:border-black hover:bg-white disabled:opacity-60"
                 >
                   <div className="flex w-full items-center justify-between gap-2">
-                    <span className="text-xs font-extrabold text-slate-900">
+                    <span className="text-xs font-semibold text-neutral-950">
                       {demo.fullName}
                     </span>
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                         isControl
-                          ? "bg-slate-200 text-slate-800"
-                          : "bg-indigo-100 text-indigo-800"
+                          ? "bg-neutral-200 text-neutral-800"
+                          : "bg-black text-white"
                       }`}
                     >
                       {demo.experimentVariant} #{demo.experimentBucket}
                     </span>
                   </div>
-                  <span className="mt-0.5 text-[11px] text-slate-500">
+                  <span className="mt-0.5 text-[11px] text-neutral-500">
                     {demo.email}
                   </span>
-                  <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-blue-700">
+                  <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-neutral-700">
                     {busy ? (
                       <>
                         <Loader2 className="h-3 w-3 animate-spin" />

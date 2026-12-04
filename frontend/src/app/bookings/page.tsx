@@ -79,17 +79,17 @@ export default function MyBookingsPage() {
   if (hydrated && !user) {
     return (
       <div className="mx-auto max-w-md px-4 py-12 sm:px-6">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-md sm:p-8">
+        <div className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-xs sm:p-8">
           <div className="mb-4 flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-black text-white">
               <ShieldCheck className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-lg font-extrabold text-slate-900">
-                Sign in to View My Bookings
+              <h1 className="text-lg font-bold text-neutral-950">
+                Sign in to view bookings
               </h1>
-              <p className="text-xs text-slate-500">
-                Bookings are scoped strictly to each authenticated traveler account.
+              <p className="text-xs text-neutral-500">
+                Reservations are scoped to your signed-in account.
               </p>
             </div>
           </div>
@@ -101,20 +101,18 @@ export default function MyBookingsPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 pb-5">
         <div>
-          <div className="flex items-center gap-2 text-blue-600">
+          <div className="flex items-center gap-2 text-neutral-950">
             <CalendarCheck2 className="h-5 w-5" />
-            <h1 className="text-2xl font-extrabold text-slate-900">
+            <h1 className="text-2xl font-bold tracking-tight text-neutral-950">
               My Bookings
             </h1>
           </div>
           {user && (
-            <p className="mt-1 text-xs text-slate-500">
-              Signed in as <span className="font-semibold text-slate-700">{user.fullName}</span> (
-              <code className="rounded bg-slate-100 px-1.5 py-0.5">{user.email}</code> ·{" "}
-              <span className="font-semibold text-indigo-700">{user.experimentVariant}</span>) ·
-              Cancelling atomically restores inventory counts in PostgreSQL.
+            <p className="mt-1 text-xs text-neutral-500">
+              Signed in as <span className="font-semibold text-neutral-800">{user.fullName}</span> (
+              <code className="rounded bg-neutral-100 px-1.5 py-0.5">{user.email}</code>)
             </p>
           )}
         </div>
@@ -123,17 +121,17 @@ export default function MyBookingsPage() {
           <button
             type="button"
             onClick={() => setRefreshTick((t) => t + 1)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-4 py-2 text-xs font-semibold text-neutral-800 transition hover:border-black"
           >
             <RefreshCw className="h-3.5 w-3.5" />
-            <span>Refresh Receipts</span>
+            <span>Refresh</span>
           </button>
           <Link
             href="/search"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700"
+            className="inline-flex items-center gap-1.5 rounded-full bg-black px-4 py-2 text-xs font-semibold text-white transition hover:bg-neutral-800"
           >
             <Compass className="h-4 w-4" />
-            <span>Book Another Stay</span>
+            <span>Explore stays</span>
           </Link>
         </div>
       </div>
@@ -147,23 +145,22 @@ export default function MyBookingsPage() {
 
       {!hydrated || loading ? (
         <div className="mt-6 space-y-4">
-          <div className="h-40 animate-pulse rounded-2xl bg-slate-200" />
-          <div className="h-40 animate-pulse rounded-2xl bg-slate-200" />
+          <div className="h-40 animate-pulse rounded-2xl bg-neutral-100" />
+          <div className="h-40 animate-pulse rounded-2xl bg-neutral-100" />
         </div>
       ) : bookings.length === 0 ? (
-        <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-10 text-center">
-          <p className="text-base font-bold text-slate-900">
+        <div className="mt-8 rounded-2xl border border-neutral-200 bg-white p-10 text-center">
+          <p className="text-base font-semibold text-neutral-950">
             No bookings yet for {user?.fullName}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
-            Pick a hotel, reserve a room (10-minute Redis hold), and confirm payment to
-            see your receipt here.
+          <p className="mt-1 text-xs text-neutral-500">
+            Reserve a stay to see your reservations and receipts here.
           </p>
           <Link
             href="/search"
-            className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700"
+            className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-black px-5 py-2 text-xs font-semibold text-white hover:bg-neutral-800"
           >
-            Explore Hotels
+            Explore stays
           </Link>
         </div>
       ) : (
@@ -175,9 +172,9 @@ export default function MyBookingsPage() {
             return (
               <div
                 key={b.id}
-                className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm sm:flex-row"
+                className="flex flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white transition hover:border-neutral-400 sm:flex-row"
               >
-                <div className="relative h-44 w-full shrink-0 bg-slate-100 sm:h-auto sm:w-52">
+                <div className="relative h-44 w-full shrink-0 bg-neutral-100 sm:h-auto sm:w-52">
                   <Image
                     src={b.hotelImageUrl}
                     alt={b.hotelName}
@@ -190,12 +187,12 @@ export default function MyBookingsPage() {
                 <div className="flex flex-1 flex-col justify-between p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                             isConfirmed
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-slate-200 text-slate-700"
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-neutral-100 text-neutral-600"
                           }`}
                         >
                           {isConfirmed ? (
@@ -205,45 +202,40 @@ export default function MyBookingsPage() {
                           )}
                           {b.status}
                         </span>
-                        <span className="font-mono text-[11px] text-slate-400">
+                        <span className="font-mono text-[11px] text-neutral-400">
                           {b.id.slice(0, 8)}
                         </span>
-                        {b.experimentVariant && b.experimentVariant !== "NONE" && (
-                          <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700">
-                            {b.experimentVariant}
-                          </span>
-                        )}
                         <span
-                          className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-medium ${
                             b.receiptStatus
-                              ? "bg-blue-50 text-blue-700"
+                              ? "bg-neutral-100 text-neutral-700"
                               : "bg-amber-50 text-amber-800"
                           }`}
                         >
                           <MailCheck className="h-3 w-3" />
                           {b.receiptStatus === "DISPATCHED"
-                            ? "Kafka Receipt Dispatched"
+                            ? "Receipt sent"
                             : b.receiptStatus === "CANCELLED_NOTIFIED"
-                              ? "Cancel Notice Sent"
-                              : "Outbox Receipt Queued"}
+                              ? "Cancellation sent"
+                              : "Receipt queued"}
                         </span>
                       </div>
 
                       <Link href={`/hotels/${b.hotelId}?checkIn=${b.checkIn}&checkOut=${b.checkOut}`}>
-                        <h2 className="mt-1.5 text-lg font-extrabold text-slate-900 hover:text-blue-600">
+                        <h2 className="mt-2 text-lg font-bold tracking-tight text-neutral-950 hover:underline">
                           {b.hotelName}
                         </h2>
                       </Link>
-                      <p className="flex items-center gap-1 text-xs text-slate-500">
-                        <MapPin className="h-3.5 w-3.5 text-blue-600" />
+                      <p className="flex items-center gap-1 text-xs text-neutral-500">
+                        <MapPin className="h-3.5 w-3.5 text-neutral-400" />
                         <span>
                           {b.hotelNeighborhood}, {b.hotelCity}
                         </span>
                       </p>
-                      <p className="mt-2 text-xs font-semibold text-slate-800">
+                      <p className="mt-2 text-xs font-medium text-neutral-800">
                         {b.roomName} · {b.roomsCount} room(s) · {b.guestsCount} guest(s)
                       </p>
-                      <p className="text-xs text-slate-600">
+                      <p className="text-xs text-neutral-500">
                         {b.checkIn} to {b.checkOut} ({b.totalNights} nights)
                       </p>
 
@@ -252,7 +244,7 @@ export default function MyBookingsPage() {
                           {b.pricingBreakdown.map((rule) => (
                             <span
                               key={rule.ruleCode}
-                              className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700"
+                              className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-[10px] font-medium text-neutral-600"
                             >
                               {rule.label}
                             </span>
@@ -263,8 +255,8 @@ export default function MyBookingsPage() {
 
                     <div className="flex flex-col items-end justify-between text-right">
                       <div>
-                        <p className="text-[11px] text-slate-500">{b.paymentReference}</p>
-                        <p className="text-xl font-extrabold text-slate-900">
+                        <p className="text-[11px] text-neutral-400">{b.paymentReference}</p>
+                        <p className="text-xl font-bold tabular-nums text-neutral-950">
                           {formatINR(b.totalPriceMinor)}
                         </p>
                       </div>
@@ -274,7 +266,7 @@ export default function MyBookingsPage() {
                           type="button"
                           disabled={cancellingId !== null}
                           onClick={() => handleCancel(b.id)}
-                          className="mt-4 inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                          className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-4 py-1.5 text-xs font-semibold text-neutral-900 transition hover:border-rose-600 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"
                         >
                           {isCancelling ? (
                             <>
@@ -284,12 +276,12 @@ export default function MyBookingsPage() {
                           ) : (
                             <>
                               <XCircle className="h-3.5 w-3.5" />
-                              <span>Cancel &amp; Restore Rooms</span>
+                              <span>Cancel reservation</span>
                             </>
                           )}
                         </button>
                       ) : (
-                        <p className="mt-4 text-[11px] font-semibold text-slate-500">
+                        <p className="mt-4 text-[11px] font-medium text-neutral-400">
                           Inventory restored
                         </p>
                       )}
