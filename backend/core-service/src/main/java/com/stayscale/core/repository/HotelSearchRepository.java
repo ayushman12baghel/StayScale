@@ -315,8 +315,7 @@ public class HotelSearchRepository {
      * Loads full property metadata plus every room type's availability and live dynamic pricing.
      *
      * <p>Unlike {@link #searchHotels}, this uses a {@code LEFT JOIN} on inventory so room types
-     * that are sold out for the chosen dates still appear on the hotel page labeled "Sold out",
-     * just like on Agoda.
+     * that are sold out for the chosen dates still appear on the hotel page labeled "Sold out".
      */
     public Optional<HotelDetailResponse> findHotelDetail(
             UUID hotelId,
